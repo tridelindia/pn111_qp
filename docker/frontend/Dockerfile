@@ -3,8 +3,11 @@ FROM nginx:alpine
 # Install curl for container health check
 RUN apk add --no-cache curl
 
-# Copy custom Nginx configuration with reverse proxy for /api/ and /ws
-COPY nginx.conf /etc/nginx/conf.d/default.conf
+# Default backend port (overridden at runtime via BACKEND_PORT env var)
+ENV BACKEND_PORT=3000
+
+# Copy custom Nginx configuration template (envsubst replaces ${BACKEND_PORT} on startup)
+COPY nginx.conf /etc/nginx/templates/default.conf.template
 
 # Copy pre-built Angular bundle directly to Nginx root
 COPY html /usr/share/nginx/html

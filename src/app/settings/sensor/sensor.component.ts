@@ -398,7 +398,7 @@ export class SensorComponent implements OnInit {
 
   saveData() {
     try {
-      this.http.get('http://localhost:3000/api/getSensorConfig').subscribe(
+      this.http.get('http://20.21.115.27:3000/api/getSensorConfig').subscribe(
         (response: any) => {
           console.log('sensorvalise', response);
 
@@ -498,7 +498,7 @@ export class SensorComponent implements OnInit {
       );
 
       this.http
-        .get('http://localhost:3000/api/getBin')
+        .get('http://20.21.115.27:3000/api/getBin')
         .subscribe((response: any) => {
           console.log('binsss', response);
           this.bin1 = response[0].value;
@@ -543,7 +543,7 @@ export class SensorComponent implements OnInit {
     };
 
     this.http
-      .post('http://localhost:3000/api/updateSensor', payload)
+      .post('http://20.21.115.27:3000/api/updateSensor', payload)
       .subscribe(
         (response: any) => {
           console.log(response);
@@ -580,7 +580,7 @@ export class SensorComponent implements OnInit {
         { id: 4, value: this.bin4 },
       ];
       this.http
-        .post('http://localhost:3000/api/updatebinss', { bins })
+        .post('http://20.21.115.27:3000/api/updatebinss', { bins })
         .subscribe((response: any) => {
           console.log('bins', response);
 
@@ -654,7 +654,7 @@ export class SensorComponent implements OnInit {
 
   getStationConfig() {
     this.http
-      .get('http://localhost:3000/api/getHomeConfig')
+      .get('http://20.21.115.27:3000/api/getHomeConfig')
       .subscribe((data: any) => {
         this.stations = data.map((item: any) => {
           const selected = [
@@ -707,7 +707,7 @@ export class SensorComponent implements OnInit {
     console.log('Updating station with payload:', payload);
 
     this.http
-      .put('http://localhost:3000/api/updateHomeConfig', payload)
+      .put('http://20.21.115.27:3000/api/updateHomeConfig', payload)
       .subscribe({
         next: (res) => {
           console.log('Update successful:', res);

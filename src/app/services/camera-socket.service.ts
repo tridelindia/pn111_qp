@@ -1,6 +1,7 @@
 import { Injectable, NgZone } from '@angular/core';
 import { io, Socket } from 'socket.io-client';
-import { Observable } from 'rxjs';
+import { BehaviorSubject, Observable } from 'rxjs';
+import { distinctUntilChanged, filter, map } from 'rxjs/operators';
 
 @Injectable({
   providedIn: 'root'
@@ -11,6 +12,10 @@ export class CameraSocketService {
   public readonly serverUrl: string = 'http://trideltechnologiesindia.com:5055';
   public latestImageData: any = null;
   public latestImageUrl: string = '';
+
+  private stationImages: { [station: string]: string } = {};
+  private stationImagesSubject = new BehaviorSubject<{ [station: string]: string }>({});
+  public stationImages$ = this.stationImagesSubject.asObservable();
 
   constructor(private ngZone: NgZone) {
     this.socket = io(
@@ -31,13 +36,56 @@ export class CameraSocketService {
       console.log('Camera WebSocket disconnected');
     });
 
-    this.socket.on('camera:image', (data) => {
-      this.latestImageData = data;
-      this.latestImageUrl = this.getImageUrl(data);
+    // Server emits all latest station images on connection
+    this.socket.on('camera:latest', (payload: any) => {
+      const list = Array.isArray(payload?.data) ? payload.data : (Array.isArray(payload) ? payload : []);
+      if (list.length > 0) {
+        this.ngZone.run(() => {
+          this.updateStationImagesBatch(list);
+        });
+      }
     });
 
-    // Fetch latest image immediately on startup
+    // Server broadcasts individual station image updates
+    this.socket.on('camera:image', (data: any) => {
+      this.ngZone.run(() => {
+        this.updateSingleStationImage(data);
+      });
+    });
+
+    // Fetch latest images immediately on startup as HTTP fallback
     this.fetchLatestImage();
+  }
+
+  private updateStationImagesBatch(items: any[]): void {
+    let updated = false;
+    for (const item of items) {
+      const stationKey = item?.station?.toString().trim().toUpperCase();
+      const url = this.getImageUrl(item);
+      if (stationKey && url) {
+        this.stationImages[stationKey] = url;
+        this.latestImageData = item;
+        this.latestImageUrl = url;
+        updated = true;
+      }
+    }
+    if (updated) {
+      this.stationImagesSubject.next({ ...this.stationImages });
+    }
+  }
+
+  private updateSingleStationImage(data: any): void {
+    const url = this.getImageUrl(data);
+    if (!url) return;
+
+    this.latestImageData = data;
+    this.latestImageUrl = url;
+
+    const stationKey = data?.station?.toString().trim().toUpperCase();
+    if (stationKey) {
+      this.stationImages[stationKey] = url;
+      this.stationImagesSubject.next({ ...this.stationImages });
+    }
   }
 
   private fetchLatestImage(): void {
@@ -46,11 +94,9 @@ export class CameraSocketService {
         .then(res => res.json())
         .then(res => {
           if (res?.data && Array.isArray(res.data) && res.data.length > 0) {
-            const latest = res.data[0];
-            if (!this.latestImageUrl) {
-              this.latestImageData = latest;
-              this.latestImageUrl = this.getImageUrl(latest);
-            }
+            this.ngZone.run(() => {
+              this.updateStationImagesBatch(res.data);
+            });
           }
         })
         .catch(err => {
@@ -59,10 +105,27 @@ export class CameraSocketService {
     }
   }
 
+  getStationImageUrl(stationId: string): string {
+    if (!stationId) return '';
+    return this.stationImages[stationId.trim().toUpperCase()] || '';
+  }
+
+  getStationImage$(stationId: string): Observable<string> {
+    const key = (stationId || '').trim().toUpperCase();
+    return this.stationImages$.pipe(
+      map(images => images[key] || ''),
+      filter(url => !!url),
+      distinctUntilChanged()
+    );
+  }
+
   getImageUrl(data: any): string {
     if (!data) return '';
     if (typeof data === 'string') {
       return this.normalizeUrl(data);
+    }
+    if (data.image) {
+      return this.normalizeUrl(data.image);
     }
     if (data.imageUrl) {
       return this.normalizeUrl(data.imageUrl);
@@ -87,15 +150,13 @@ export class CameraSocketService {
 
   onNewImage(): Observable<any> {
     return new Observable(observer => {
-      // If we already have a cached image, emit it immediately
       if (this.latestImageData) {
         observer.next(this.latestImageData);
       }
 
       const handler = (data: any) => {
         this.ngZone.run(() => {
-          this.latestImageData = data;
-          this.latestImageUrl = this.getImageUrl(data);
+          this.updateSingleStationImage(data);
           observer.next(data);
         });
       };

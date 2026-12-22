@@ -201,13 +201,16 @@ export class DashboardComponent implements OnInit, OnDestroy {
     this.measureMode = false;
   }
   initCameraSocket(): void {
-    if (this.cameraSocket.latestImageUrl) {
-      this.db_img = this.cameraSocket.latestImageUrl;
+    const stationId = (this.layout.selectedStationId || this.ststionID || '').trim().toUpperCase();
+    if (!stationId) return;
+
+    const cachedUrl = this.cameraSocket.getStationImageUrl(stationId);
+    if (cachedUrl) {
+      this.db_img = cachedUrl;
     }
 
-    this.cameraSub = this.cameraSocket.onNewImage().subscribe({
-      next: (data: any) => {
-        const url = this.cameraSocket.getImageUrl(data);
+    this.cameraSub = this.cameraSocket.getStationImage$(stationId).subscribe({
+      next: (url: string) => {
         if (url) {
           this.db_img = url;
         }
@@ -227,7 +230,7 @@ export class DashboardComponent implements OnInit, OnDestroy {
   toDate!: string;
   ngOnInit(): void {
     this.map.destroyMap();
-    this.http.get('http://localhost:3000/api/getBin').subscribe(
+    this.http.get('http://20.21.115.27:3000/api/getBin').subscribe(
       (response: any) => {
         //console.log("binsss", response)
         this.Bins = response
@@ -241,9 +244,9 @@ export class DashboardComponent implements OnInit, OnDestroy {
 
     this.fromDate = startDate.toISOString();
     this.toDate = endDate.toISOString();
-    this.initCameraSocket();
     this.ststionID = this.layout.selectedStationId;
     this.StationName = this.layout.StationName;
+    this.initCameraSocket();
     this.map.destroyMap();
 
     this.current_speed_widget = localStorage.getItem('selectedCurrentspeed') ?? '';
@@ -309,7 +312,7 @@ export class DashboardComponent implements OnInit, OnDestroy {
 
 
   fetchSensorCofig() {
-    this.http.get('http://localhost:3000/api/getSensorConfig').subscribe(
+    this.http.get('http://20.21.115.27:3000/api/getSensorConfig').subscribe(
       (response: any) => {
         this.sensorConfig = response;
 
@@ -426,7 +429,7 @@ export class DashboardComponent implements OnInit, OnDestroy {
   fetchSensors() {
     this.BuoyData = [];
     const params = new HttpParams().set('fromDate', this.fromDate).set('toDate', this.toDate).set('stationId', this.layout.selectedStationId);
-    this.http.get('http://localhost:3000/api/getSensorDataByStationAndDate', { params }).subscribe(
+    this.http.get('http://20.21.115.27:3000/api/getSensorDataByStationAndDate', { params }).subscribe(
       (response: any) => {
         this.BuoyData = response;
         this.checkDataLoaded();

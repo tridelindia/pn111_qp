@@ -6,7 +6,7 @@ import { map } from 'rxjs/operators';
   providedIn: 'root'
 })
 export class LoggingService {
-  private apiUrl = 'http://localhost:3000/api';
+  private apiUrl = 'http://20.21.115.27:3000/api';
 
   constructor(private http: HttpClient) { }
 
