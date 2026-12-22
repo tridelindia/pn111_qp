@@ -17,6 +17,6 @@ EXPOSE 80
 
 # Health check
 HEALTHCHECK --interval=5s --timeout=5s --retries=10 --start-period=5s \
-  CMD curl -f http://localhost:80/healthz || exit 1
+  CMD curl -f http://127.0.0.1:80/healthz || exit 1
 
 CMD ["nginx", "-g", "daemon off;"]

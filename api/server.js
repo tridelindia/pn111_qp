@@ -18,6 +18,15 @@ app.use(express.urlencoded({ limit: '52428800', extended: true }));
 // app.use(express.limit(100000000));
 connectDB();
 
+app.get('/health', async (req, res) => {
+    try {
+        await pool.query('SELECT 1');
+        res.status(200).json({ status: 'ok' });
+    } catch (err) {
+        res.status(500).json({ status: 'error', error: err.message });
+    }
+});
+
 app.use('/api', userRouter);
 
 // app.get('/api/data', async (req, res) => {
