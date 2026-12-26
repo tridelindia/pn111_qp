@@ -33,6 +33,7 @@ interface Notification {
   enabled: string;
   user_phone_number: string;
   country_code: string;
+  station_parameter_access: Record<string, string[]>;
 }
 
 interface Station {
@@ -41,7 +42,28 @@ interface Station {
   station_name: string;
   warning: string;
   danger: string;
+  sensors: string;
 }
+
+interface SensorConfig {
+  id: number;
+  name: string;
+  param_name: string;
+  unit: string;
+  notification: string;
+  warning: string;
+  danger: string;
+}
+
+interface SensorGroup {
+  name: string;
+  parameters: SensorConfig[];
+}
+
+interface StationWithParameters extends Station {
+  sensor_groups: SensorGroup[];
+}
+
 
 @Component({
   selector: 'app-notification',
@@ -87,10 +109,14 @@ export class NotificationComponent implements OnInit {
     enabled: 'true',
     user_phone_number: '',
     country_code: '+974',
+    station_parameter_access: {}
   };
   errorMessage: string = '';
   successMessage: string = '';
-  stations: Station[] = [];
+  stations: StationWithParameters[] = [];
+sensorConfigs: SensorConfig[] = [];
+selectedStations: StationWithParameters[] = [];
+expandedParameterGroups = new Set<string>();
 
   // stations: Station[] = [
   //   { id: 'ST001', name: 'Station 01' },
@@ -129,6 +155,7 @@ export class NotificationComponent implements OnInit {
 
   ngOnInit() {
     this.getStation();
+    this.getSensorConfig();
     this.loadNotifications();
   }
 
@@ -153,6 +180,7 @@ export class NotificationComponent implements OnInit {
       enabled: 'true',
       user_phone_number: '',
       country_code: '+974',
+      station_parameter_access: {}
     };
   }
 
@@ -331,21 +359,87 @@ export class NotificationComponent implements OnInit {
       });
   }
 
-  getStation() {
-    this.http.get('http://localhost:3000/api/getStationConfig').subscribe(
-      (response: any) => {
-        console.log('Stations loaded:', response);
-        this.stations = response;
-        if (this.displayEditDialog) {
-          this.updateSelectedStations();
-        }
-      },
-      (error: any) => {
-        console.error('Error fetching stations:', error);
-        this.stations = [];
+  
+getStation() {
+  this.http.get<any[]>(
+    'http://localhost:3000/api/getStationConfig'
+  ).subscribe({
+    next: (response) => {
+      console.log('Stations loaded:', response);
+
+      this.stations = response.map((station: any) => ({
+        ...station,
+        sensor_groups: []
+      }));
+
+      this.buildStationParameters();
+
+      if (this.displayEditDialog) {
+        this.updateSelectedStations();
       }
-    );
+    },
+    error: (error) => {
+      console.error('Error fetching stations:', error);
+      this.stations = [];
+    }
+  });
+}
+
+getSensorConfig() {
+  this.http.get<any[]>(
+    'http://localhost:3000/api/getSensorConfig'
+  ).subscribe({
+    next: (response) => {
+      console.log('Sensor configurations:', response);
+
+      this.sensorConfigs = response;
+
+      this.buildStationParameters();
+    },
+    error: (error) => {
+      console.error('Error fetching sensor configurations:', error);
+      this.sensorConfigs = [];
+    }
+  });
+}
+
+
+buildStationParameters() {
+
+  if (!this.stations.length || !this.sensorConfigs.length) {
+    return;
   }
+
+  this.stations = this.stations.map((station) => {
+
+    const sensorNames = (station.sensors || '')
+      .split(',')
+      .map(name => name.trim().toLowerCase())
+      .filter(name => name.length > 0);
+
+    const sensorGroups = sensorNames.map(sensorName => {
+
+      const parameters = this.sensorConfigs.filter(sensor =>
+        sensor.name?.trim().toLowerCase() === sensorName
+      );
+
+      return {
+        name: sensorName,
+        parameters: parameters
+      };
+    });
+
+    return {
+      ...station,
+      sensor_groups: sensorGroups
+    };
+  });
+
+  console.log('Stations with parameters:', this.stations);
+
+  this.updateSelectedStations();
+}
+
 
   toggleNotificationStatus(notification: Notification) {
     const newStatus = notification.enabled === 'true' ? 'false' : 'true';
@@ -394,81 +488,117 @@ export class NotificationComponent implements OnInit {
   }
 
   onStationChange(event: any) {
-    console.log('Station change event:', event);
-    if (event && event.value) {
-      const selectedStations = this.stations.filter((station) =>
-        event.value.includes(station.station_id)
-      );
-      this.newNotification.station_id = event.value;
-      this.newNotification.station_name = selectedStations.map(
-        (station) => station.station_name
-      );
-      console.log('Selected stations:', selectedStations);
-      console.log('Updated newNotification:', this.newNotification);
-    } else {
-      this.newNotification.station_id = [];
-      this.newNotification.station_name = [];
-    }
+  const selectedIds: string[] = event.value || [];
+
+  const selectedStations = this.stations.filter((station) =>
+    selectedIds.includes(station.station_id)
+  );
+
+  this.newNotification.station_id = selectedIds;
+
+  this.newNotification.station_name = selectedStations.map(
+    (station) => station.station_name
+  );
+
+  const currentAccess =
+    this.newNotification.station_parameter_access || {};
+
+  const updatedAccess: Record<string, string[]> = {};
+
+  selectedStations.forEach((station) => {
+    updatedAccess[station.station_id] =
+      currentAccess[station.station_id] || [];
+  });
+
+  this.newNotification.station_parameter_access = updatedAccess;
+
+  this.selectedStations = selectedStations;
+}
+
+isParameterSelected(
+  stationId: string,
+  paramName: string
+): boolean {
+  return (
+    this.newNotification.station_parameter_access?.[stationId] || []
+  ).includes(paramName);
+}
+
+
+toggleParameter(
+  stationId: string,
+  paramName: string,
+  checked: boolean
+) {
+  if (!this.newNotification.station_parameter_access) {
+    this.newNotification.station_parameter_access = {};
   }
 
-  showEditDialog(notification: Notification) {
-    // First ensure stations are loaded
-    if (this.stations.length === 0) {
-      this.getStation();
-    }
+  const selectedParameters =
+    this.newNotification.station_parameter_access[stationId] || [];
 
-    this.selectedNotification = { ...notification };
-    this.newNotification = { ...notification };
-
-    // Ensure station_id and station_name are arrays
-    if (!Array.isArray(this.newNotification.station_id)) {
-      this.newNotification.station_id = [
-        this.newNotification.station_id as unknown as string,
-      ];
+  if (checked) {
+    if (!selectedParameters.includes(paramName)) {
+      selectedParameters.push(paramName);
     }
-    if (!Array.isArray(this.newNotification.station_name)) {
-      this.newNotification.station_name = [
-        this.newNotification.station_name as unknown as string,
-      ];
-    }
-
-    // Wait for stations to be loaded if needed
-    if (this.stations.length === 0) {
-      const checkStations = setInterval(() => {
-        if (this.stations.length > 0) {
-          clearInterval(checkStations);
-          this.updateSelectedStations();
-        }
-      }, 100);
-    } else {
-      this.updateSelectedStations();
-    }
-
-    console.log('Edit dialog - newNotification:', this.newNotification);
-    this.displayEditDialog = true;
-    this.clearMessages();
+  } else {
+    this.newNotification.station_parameter_access[stationId] =
+      selectedParameters.filter((p) => p !== paramName);
+    return;
   }
+
+  this.newNotification.station_parameter_access[stationId] =
+    selectedParameters;
+}
+
+
+getParameterNames(
+  notification: Notification,
+  stationId: string
+): string[] {
+  return notification.station_parameter_access?.[stationId] || [];
+}
+
+  
+showEditDialog(notification: Notification) {
+
+  this.selectedNotification = { ...notification };
+
+  this.newNotification = {
+    ...notification,
+
+    station_id: Array.isArray(notification.station_id)
+      ? [...notification.station_id]
+      : [],
+
+    station_name: Array.isArray(notification.station_name)
+      ? [...notification.station_name]
+      : [],
+
+    station_parameter_access: notification.station_parameter_access
+      ? JSON.parse(JSON.stringify(notification.station_parameter_access))
+      : {}
+  };
+
+  this.displayEditDialog = true;
+  this.clearMessages();
+
+  this.updateSelectedStations();
+}
+
 
   private updateSelectedStations() {
-    // Find the selected station objects from the stations array
-    const selectedStations = this.stations.filter((station) =>
-      this.newNotification.station_id?.includes(station.station_id)
-    );
 
-    console.log('Available stations:', this.stations);
-    console.log('Current station_id:', this.newNotification.station_id);
-    console.log('Selected stations:', selectedStations);
+  const selectedIds = this.newNotification.station_id || [];
 
-    // Update the newNotification with the selected stations
-    if (selectedStations.length > 0) {
-      this.newNotification.station_id = selectedStations.map(
-        (station) => station.station_id
-      );
-      this.newNotification.station_name = selectedStations.map(
-        (station) => station.station_name
-      );
-    }
-  }
+  this.selectedStations = this.stations.filter(station =>
+    selectedIds.includes(station.station_id)
+  );
+
+  this.newNotification.station_name = this.selectedStations.map(
+    station => station.station_name
+  );
+}
 
   hideEditDialog() {
     this.displayEditDialog = false;
@@ -593,4 +723,22 @@ export class NotificationComponent implements OnInit {
       return false;
     }
   }
+
+  toggleParameterList(notificationId: number, stationId: string): void {
+  const key = `${notificationId}_${stationId}`;
+
+  if (this.expandedParameterGroups.has(key)) {
+    this.expandedParameterGroups.delete(key);
+  } else {
+    this.expandedParameterGroups.add(key);
+  }
+}
+
+isParameterListExpanded(
+  notificationId: number,
+  stationId: string
+): boolean {
+  const key = `${notificationId}_${stationId}`;
+  return this.expandedParameterGroups.has(key);
+}
 }

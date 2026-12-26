@@ -1592,52 +1592,105 @@ function processSingleRow(row) {
   return result;
 }
 
+// tb_event_notifications api
+
 const addNotification = async (req, res) => {
   try {
     const {
       station_id,
+      station_name,
+      station_parameter_access,
       user_name,
       user_email,
       user_phone_number,
       country_code,
       enabled,
-      station_name,
     } = req.body;
 
-    if (user_phone_number && user_phone_number.length > 15) {
+    // 1. Validate station selection
+    if (!Array.isArray(station_id) || station_id.length === 0) {
+      return res.status(400).json({
+        success: false,
+        error: "Please select at least one station",
+      });
+    }
+
+    // 2. Validate parameter access
+    const parameterAccess = station_parameter_access || {};
+
+    if (
+      typeof parameterAccess !== "object" ||
+      Array.isArray(parameterAccess)
+    ) {
+      return res.status(400).json({
+        success: false,
+        error: "Invalid station parameter access",
+      });
+    }
+
+    // 3. Combine country code and phone number
+    const fullPhoneNumber =
+      `${country_code || ""}${user_phone_number || ""}`;
+
+    // Validate maximum 15 digits (excluding +)
+    const phoneDigits = fullPhoneNumber.replace(/\D/g, "");
+
+    if (phoneDigits.length > 15) {
       return res.status(400).json({
         success: false,
         error: "Phone number must be 15 digits or less",
       });
     }
 
+    // 4. Insert notification with station-wise parameter access
     const query = `
-          INSERT INTO tb_event_notifications (station_id, user_name, user_email, user_phone_number, issue, enabled, station_name)
-          VALUES ($1, $2, $3, $4, $5, $6, $7)
-      `;
-    const { rows } = await pool.query(query, [
+      INSERT INTO tb_event_notifications
+      (
+        station_id,
+        station_name,
+        station_parameter_access,
+        user_name,
+        user_email,
+        user_phone_number,
+        issue,
+        enabled
+      )
+      VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+      RETURNING *
+    `;
+
+    const values = [
       station_id,
+      station_name,
+      JSON.stringify(parameterAccess),
       user_name,
       user_email,
-      country_code + user_phone_number,
+      fullPhoneNumber,
       null,
       enabled,
-      station_name,
-    ]);
+    ];
 
+    const { rows } = await pool.query(query, values);
+
+    // 5. Send response
     res.status(201).json({
       success: true,
       data: rows[0],
       message: "Notification added successfully",
     });
+
   } catch (error) {
     console.error("Error adding notification:", error.message);
+
     res.status(500).json({
       success: false,
       error: error.message,
     });
   }
 };
+
+
+// tb_event_notifications api
 
 const updateNotificationStatus = async (req, res) => {
   try {
@@ -1674,46 +1727,87 @@ const updateNotificationStatus = async (req, res) => {
   }
 };
 
+
+// tb_event_notifications api
+
 const updateNotification = async (req, res) => {
   try {
     const { id } = req.params;
+
     const {
       station_id,
+      station_name,
+      station_parameter_access,
       user_name,
       user_email,
       user_phone_number,
-      station_name,
+      country_code,
     } = req.body;
 
-    if (user_phone_number && user_phone_number.length > 15) {
+    // 1. Validate station selection
+    if (!Array.isArray(station_id) || station_id.length === 0) {
+      return res.status(400).json({
+        success: false,
+        error: "Please select at least one station",
+      });
+    }
+
+    // 2. Validate station parameter access
+    const parameterAccess = station_parameter_access || {};
+
+    if (
+      typeof parameterAccess !== "object" ||
+      Array.isArray(parameterAccess)
+    ) {
+      return res.status(400).json({
+        success: false,
+        error: "Invalid station parameter access",
+      });
+    }
+
+    // 3. Combine country code and phone number
+    const fullPhoneNumber =
+      `${country_code || ""}${user_phone_number || ""}`;
+
+    // Validate maximum 15 digits, excluding +
+    const phoneDigits = fullPhoneNumber.replace(/\D/g, "");
+
+    if (phoneDigits.length > 15) {
       return res.status(400).json({
         success: false,
         error: "Phone number must be 15 digits or less",
       });
     }
 
+    // 4. Update notification
     const query = `
-          UPDATE tb_event_notifications 
-          SET station_id = $1,
-              user_name = $2,
-              user_email = $3,
-              user_phone_number = $4,
-              issue = $5,
-              station_name = $6
-          WHERE id = $7
-          RETURNING *
-      `;
+      UPDATE tb_event_notifications
+      SET
+        station_id = $1,
+        station_name = $2,
+        station_parameter_access = $3,
+        user_name = $4,
+        user_email = $5,
+        user_phone_number = $6,
+        issue = $7
+      WHERE id = $8
+      RETURNING *
+    `;
 
-    const { rows } = await pool.query(query, [
+    const values = [
       station_id,
+      station_name,
+      JSON.stringify(parameterAccess),
       user_name,
       user_email,
-      user_phone_number,
+      fullPhoneNumber,
       null,
-      station_name,
       id,
-    ]);
+    ];
 
+    const { rows } = await pool.query(query, values);
+
+    // 5. Check whether notification exists
     if (rows.length === 0) {
       return res.status(404).json({
         success: false,
@@ -1721,13 +1815,16 @@ const updateNotification = async (req, res) => {
       });
     }
 
+    // 6. Send success response
     res.status(200).json({
       success: true,
       data: rows[0],
       message: "Notification updated successfully",
     });
+
   } catch (error) {
     console.error("Error updating notification:", error.message);
+
     res.status(500).json({
       success: false,
       error: error.message,
@@ -1735,6 +1832,9 @@ const updateNotification = async (req, res) => {
   }
 };
 
+
+
+// tb_event_notifications api
 const deleteNotification = async (req, res) => {
   try {
     const { id } = req.params;
@@ -1756,6 +1856,8 @@ const deleteNotification = async (req, res) => {
   }
 };
 
+
+// tb_event_notifications api
 const getAllNotifications = async (req, res) => {
   try {
     const query = `
@@ -1777,6 +1879,8 @@ const getAllNotifications = async (req, res) => {
   }
 };
 
+
+// tb_event_notifications api
 const checkAndTriggerNotifications = async (req, res) => {
   try {
     const station_id =

@@ -35,7 +35,8 @@
         <tr>
           <th>Station ID</th>
           <th>Station Name</th>
-          <th>Name</th>
+          <th>Station Parameters</th>
+          <th> User Name</th>
           <th>Email</th>
           <th>Phone</th>
           <th *ngIf="hasNotificationPermission('write')">Status</th>
@@ -44,8 +45,81 @@
       </ng-template>
       <ng-template pTemplate="body" let-notification>
         <tr>
-          <td>{{ notification.station_id.join(", ") }}</td>
-          <td>{{ notification.station_name.join(", ") }}</td>
+          
+<td>
+  <div class="table-station-list">
+    <span class="station-id-chip"
+          *ngFor="let stationId of notification.station_id">
+      {{ stationId }}
+    </span>
+  </div>
+</td>
+
+<td>
+  <div class="table-station-list">
+    <span class="station-name-chip"
+          *ngFor="let stationName of notification.station_name">
+      {{ stationName }}
+    </span>
+  </div>
+</td>
+
+
+<td>
+  <div class="station-parameter-table-cell">
+
+    <div
+      class="station-parameter-table-group"
+      *ngFor="let stationId of notification.station_id"
+    >
+
+      <div class="station-parameter-table-heading">
+        <span class="station-code">{{ stationId }}</span>
+        <span>Parameters</span>
+      </div>
+
+      <div class="station-parameter-chip-list">
+
+        <!-- Show first 3 when collapsed -->
+        <span
+          class="station-parameter-chip"
+          *ngFor="
+            let param of getParameterNames(notification, stationId)
+              | slice:0:(isParameterListExpanded(notification.id, stationId)
+                ? undefined : 3)
+          "
+        >
+          {{ param }}
+        </span>
+
+        <!-- Show remaining count / Show less -->
+        <button
+          type="button"
+          class="station-parameter-more"
+          *ngIf="getParameterNames(notification, stationId).length > 3"
+          (click)="toggleParameterList(notification.id, stationId)"
+        >
+          {{
+            isParameterListExpanded(notification.id, stationId)
+              ? 'Show less'
+              : '+' + (getParameterNames(notification, stationId).length - 3) + ' more'
+          }}
+        </button>
+
+        <span
+          class="station-parameter-empty"
+          *ngIf="getParameterNames(notification, stationId).length === 0"
+        >
+          No parameters
+        </span>
+
+      </div>
+    </div>
+
+  </div>
+</td>
+
+
           <td>{{ notification.user_name }}</td>
           <td>{{ notification.user_email }}</td>
           <td>{{ notification.user_phone_number }}</td>
@@ -97,246 +171,438 @@
     </p-table>
   </p-card>
 
-  <p-dialog
-    header="Add New Notification"
-    [(visible)]="displayAddDialog"
-    [modal]="true"
-    [style]="{ width: '26rem' }"
-    [draggable]="false"
-    [resizable]="false"
-  >
-    <span class="p-text-secondary block mb-4"
-      >Add a new notification for the station.</span
-    >
-    <form (ngSubmit)="addNotification()" (input)="clearMessages()">
-      <div class="flex flex-column gap-4">
-        <div class="flex items-center gap-3">
-          <label for="station_id" class="font-semibold w-24">Station</label>
-          <span class="p-input-icon-left flex-auto">
-            <p-multiselect
-              [options]="stations"
-              [(ngModel)]="newNotification.station_id"
-              name="station_id"
-              optionLabel="station_name"
-              optionValue="station_id"
-              placeholder="Select Stations"
-              class="w-full md:w-56"
-              required
-              [showToggleAll]="true"
-              [showClear]="true"
-              (onChange)="onStationChange($event)"
-              [filter]="true"
-            >
-            </p-multiselect>
+  
+<p-dialog
+  header="Add New Notification"
+  [(visible)]="displayAddDialog"
+  [modal]="true"
+  [style]="{ width: 'min(92vw, 1100px)' }"
+  styleClass="notification-dialog"
+  [breakpoints]="{
+    '1200px': '90vw',
+    '768px': '96vw'
+  }"
+  [draggable]="false"
+  [resizable]="false"
+>
+  <span class="p-text-secondary block mb-4">
+    Add a new notification for the station.
+  </span>
+
+  <form (ngSubmit)="addNotification()" (input)="clearMessages()">
+
+    <div class="notification-form-grid">
+
+      <!-- 1. Station Selection -->
+      <div class="notification-form-field">
+        <label for="add_station_id">Station</label>
+
+        <p-multiselect
+          [options]="stations"
+          [(ngModel)]="newNotification.station_id"
+          name="station_id"
+          optionLabel="station_name"
+          optionValue="station_id"
+          placeholder="Select Stations"
+          [showToggleAll]="true"
+          [showClear]="true"
+          (onChange)="onStationChange($event)"
+          [filter]="true"
+          appendTo="body"
+        ></p-multiselect>
+      </div>
+
+      <!-- 2. Station Parameter Access -->
+      <div class="station-parameter-section">
+
+        <div class="station-parameter-section-header">
+          <div>
+            <h4>Station Parameter Access</h4>
+            <p>Select the parameters this notification user can access.</p>
+          </div>
+
+          <span class="station-count">
+            {{ selectedStations.length }} stations
           </span>
         </div>
 
-        <div class="flex items-center gap-3">
-          <label for="user_name" class="font-semibold w-24">Name</label>
-          <span class="p-input-icon-left flex-auto">
-            <input
-              type="text"
-              pInputText
-              id="user_name"
-              [(ngModel)]="newNotification.user_name"
-              name="user_name"
-              class="w-full"
-              required
-            />
-          </span>
+        <div
+          *ngIf="selectedStations.length === 0"
+          class="no-stations-selected"
+        >
+          Please select stations to configure parameters.
         </div>
 
-        <div class="flex items-center gap-3">
-          <label for="user_email" class="font-semibold w-24">Email</label>
-          <span class="p-input-icon-left flex-auto">
-            <input
-              type="email"
-              pInputText
-              id="user_email"
-              [(ngModel)]="newNotification.user_email"
-              name="user_email"
-              class="w-full"
-              required
-              pattern="[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}$"
-            />
-          </span>
-        </div>
+        <div
+          class="station-parameter-card"
+          *ngFor="let station of selectedStations"
+        >
 
-        <div class="flex items-center gap-3">
-          <label for="user_phone_number" class="font-semibold w-24"
-            >Phone</label
+          <h5 class="station-name-heading">
+            <i class="fa-solid fa-tower-broadcast"></i>
+            {{ station.station_name }}
+            <small>({{ station.station_id }})</small>
+          </h5>
+
+          <div
+            *ngFor="let sensor of station.sensor_groups"
+            class="sensor-group"
           >
-          <div class="flex gap-2 flex-auto">
-            <p-dropdown
-              [options]="countryCodes"
-              [(ngModel)]="newNotification.country_code"
-              name="country_code"
-              optionLabel="code"
-              optionValue="code"
-              [style]="{ width: '120px' }"
-              appendTo="body"
+
+            <h6 class="sensor-group-title">
+              {{ sensor.name | titlecase }}
+            </h6>
+
+            <div class="parameter-list">
+
+              <label
+                class="parameter-item"
+                *ngFor="let parameter of sensor.parameters"
+              >
+                <input
+                  type="checkbox"
+                  [checked]="isParameterSelected(
+                    station.station_id,
+                    parameter.param_name
+                  )"
+                  (change)="toggleParameter(
+                    station.station_id,
+                    parameter.param_name,
+                    $any($event.target).checked
+                  )"
+                />
+
+                <span>{{ parameter.param_name }}</span>
+
+                <small *ngIf="parameter.unit">
+                  {{ parameter.unit }}
+                </small>
+              </label>
+
+            </div>
+
+            <p
+              *ngIf="sensor.parameters.length === 0"
+              class="no-parameters"
             >
-            </p-dropdown>
-            <span class="p-input-icon-left flex-auto">
-              <input
-                type="tel"
-                pInputText
-                id="user_phone_number"
-                [(ngModel)]="newNotification.user_phone_number"
-                name="user_phone_number"
-                class="w-full"
-                required
-                pattern="^[0-9]{10}$"
-                maxlength="10"
-              />
-            </span>
+              No parameters available.
+            </p>
+
           </div>
         </div>
-
-        <div class="messages" *ngIf="errorMessage || successMessage">
-          <p-message
-            severity="error"
-            *ngIf="errorMessage"
-            [text]="errorMessage"
-          ></p-message>
-          <p-message
-            severity="success"
-            *ngIf="successMessage"
-            [text]="successMessage"
-          ></p-message>
-        </div>
-
-        <div class="flex justify-end gap-2 mt-4">
-          <p-button
-            label="Cancel"
-            severity="secondary"
-            (click)="hideAddDialog()"
-            icon="fa-solid fa-xmark"
-          ></p-button>
-          <p-button
-            type="submit"
-            label="Add"
-            icon="fa-solid fa-plus"
-          ></p-button>
-        </div>
       </div>
-    </form>
-  </p-dialog>
 
-  <p-dialog
-    header="Edit Notification"
-    [(visible)]="displayEditDialog"
-    [modal]="true"
-    [style]="{ width: '26rem' }"
-    [draggable]="false"
-    [resizable]="false"
-    (onHide)="hideEditDialog()"
-  >
-    <span class="p-text-secondary block mb-4"
-      >Edit the notification details.</span
-    >
-    <form (ngSubmit)="updateNotification()" (input)="clearMessages()">
-      <div class="flex flex-column gap-4">
-        <div class="flex items-center gap-3">
-          <label for="station_id" class="font-semibold w-24">Station</label>
-          <span class="p-input-icon-left flex-auto">
-            <p-multiselect
-              [options]="stations"
-              [(ngModel)]="newNotification.station_id"
-              name="station_id"
-              optionLabel="station_name"
-              optionValue="station_id"
-              placeholder="Select Stations"
-              class="w-full md:w-56"
-              required
-              [showToggleAll]="true"
-              [showClear]="true"
-              (onChange)="onStationChange($event)"
-              [filter]="true"
-            >
-            </p-multiselect>
+      <!-- 3. Name -->
+      <div class="notification-form-field">
+        <label for="add_user_name">Name</label>
+
+        <input
+          type="text"
+          pInputText
+          id="add_user_name"
+          [(ngModel)]="newNotification.user_name"
+          name="user_name"
+          required
+        />
+      </div>
+
+      <!-- 4. Email -->
+      <div class="notification-form-field">
+        <label for="add_user_email">Email</label>
+
+        <input
+          type="email"
+          pInputText
+          id="add_user_email"
+          [(ngModel)]="newNotification.user_email"
+          name="user_email"
+          required
+          pattern="[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}$"
+        />
+      </div>
+
+      <!-- 5. Phone -->
+      <div class="notification-form-field">
+  <label for="add_user_phone_number">Phone</label>
+
+  <div class="phone-field">
+    <p-dropdown
+      [options]="countryCodes"
+      [(ngModel)]="newNotification.country_code"
+      name="country_code"
+      optionLabel="code"
+      optionValue="code"
+      appendTo="body"
+    ></p-dropdown>
+
+    <input
+      type="tel"
+      pInputText
+      id="add_user_phone_number"
+      [(ngModel)]="newNotification.user_phone_number"
+      name="user_phone_number"
+      required
+      pattern="^[0-9]{10}$"
+      maxlength="10"
+      placeholder="Enter phone number"
+    />
+  </div>
+</div>
+
+      <!-- 6. Messages -->
+      <div
+        class="messages"
+        *ngIf="errorMessage || successMessage"
+      >
+        <p-message
+          severity="error"
+          *ngIf="errorMessage"
+          [text]="errorMessage"
+        ></p-message>
+
+        <p-message
+          severity="success"
+          *ngIf="successMessage"
+          [text]="successMessage"
+        ></p-message>
+      </div>
+
+      <!-- 7. Actions -->
+      <div class="notification-form-actions">
+        <p-button
+          label="Cancel"
+          severity="secondary"
+          (click)="hideAddDialog()"
+          icon="fa-solid fa-xmark"
+        ></p-button>
+
+        <p-button
+          type="submit"
+          label="Add"
+          icon="fa-solid fa-plus"
+        ></p-button>
+      </div>
+
+    </div>
+  </form>
+</p-dialog> 
+
+<p-dialog
+  header="Edit Notification"
+  [(visible)]="displayEditDialog"
+  [modal]="true"
+  [style]="{ width: 'min(92vw, 1100px)' }"
+  styleClass="notification-dialog"
+  [breakpoints]="{
+    '1200px': '90vw',
+    '768px': '96vw'
+  }"
+  [draggable]="false"
+  [resizable]="false"
+  (onHide)="hideEditDialog()"
+>
+  <span class="p-text-secondary block mb-4">
+    Edit the notification details.
+  </span>
+
+  <form (ngSubmit)="updateNotification()" (input)="clearMessages()">
+
+    <div class="notification-form-grid">
+
+      <!-- 1. Station Selection -->
+      <div class="notification-form-field">
+        <label for="edit_station_id">Station</label>
+
+        <p-multiselect
+          [options]="stations"
+          [(ngModel)]="newNotification.station_id"
+          name="station_id"
+          optionLabel="station_name"
+          optionValue="station_id"
+          placeholder="Select Stations"
+          [showToggleAll]="true"
+          [showClear]="true"
+          (onChange)="onStationChange($event)"
+          [filter]="true"
+          appendTo="body"
+        ></p-multiselect>
+      </div>
+
+      <!-- 2. Station Parameter Access -->
+      <div class="station-parameter-section">
+
+        <div class="station-parameter-section-header">
+          <div>
+            <h4>Station Parameter Access</h4>
+            <p>Select the parameters this notification user can access.</p>
+          </div>
+
+          <span class="station-count">
+            {{ selectedStations.length }} stations
           </span>
         </div>
 
-        <div class="flex items-center gap-3">
-          <label for="user_name" class="font-semibold w-24">Name</label>
-          <span class="p-input-icon-left flex-auto">
-            <input
-              type="text"
-              pInputText
-              id="user_name"
-              [(ngModel)]="newNotification.user_name"
-              name="user_name"
-              class="w-full"
-              required
-            />
-          </span>
+        <div
+          *ngIf="selectedStations.length === 0"
+          class="no-stations-selected"
+        >
+          Please select stations to configure parameters.
         </div>
 
-        <div class="flex items-center gap-3">
-          <label for="user_email" class="font-semibold w-24">Email</label>
-          <span class="p-input-icon-left flex-auto">
-            <input
-              type="email"
-              pInputText
-              id="user_email"
-              [(ngModel)]="newNotification.user_email"
-              name="user_email"
-              class="w-full"
-              required
-              pattern="[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}$"
-            />
-          </span>
-        </div>
+        <div
+          class="station-parameter-card"
+          *ngFor="let station of selectedStations"
+        >
 
-        <div class="flex items-center gap-3">
-          <label for="user_phone_number" class="font-semibold w-24"
-            >Phone</label
+          <h5 class="station-name-heading">
+            <i class="fa-solid fa-tower-broadcast"></i>
+            {{ station.station_name }}
+            <small>({{ station.station_id }})</small>
+          </h5>
+
+          <div
+            *ngFor="let sensor of station.sensor_groups"
+            class="sensor-group"
           >
-          <div class="flex gap-2 flex-auto">
-            <span class="p-input-icon-left flex-auto">
-              <input
-                type="tel"
-                pInputText
-                id="user_phone_number"
-                [(ngModel)]="newNotification.user_phone_number"
-                name="user_phone_number"
-                class="w-full"
-                required
-                pattern="^[0-9]{15}$"
-                maxlength="15"
-              />
-            </span>
+
+            <h6 class="sensor-group-title">
+              {{ sensor.name | titlecase }}
+            </h6>
+
+            <div class="parameter-list">
+
+              <label
+                class="parameter-item"
+                *ngFor="let parameter of sensor.parameters"
+              >
+                <input
+                  type="checkbox"
+                  [checked]="isParameterSelected(
+                    station.station_id,
+                    parameter.param_name
+                  )"
+                  (change)="toggleParameter(
+                    station.station_id,
+                    parameter.param_name,
+                    $any($event.target).checked
+                  )"
+                />
+
+                <span>{{ parameter.param_name }}</span>
+
+                <small *ngIf="parameter.unit">
+                  {{ parameter.unit }}
+                </small>
+              </label>
+
+            </div>
+
+            <p
+              *ngIf="sensor.parameters.length === 0"
+              class="no-parameters"
+            >
+              No parameters available.
+            </p>
+
           </div>
         </div>
-
-        <div class="messages" *ngIf="errorMessage || successMessage">
-          <p-message
-            severity="error"
-            *ngIf="errorMessage"
-            [text]="errorMessage"
-          ></p-message>
-          <p-message
-            severity="success"
-            *ngIf="successMessage"
-            [text]="successMessage"
-          ></p-message>
-        </div>
-
-        <div class="flex justify-end gap-2 mt-4">
-          <p-button
-            label="Cancel"
-            severity="secondary"
-            (click)="hideEditDialog()"
-            icon="fa-solid fa-xmark"
-          ></p-button>
-          <p-button
-            type="submit"
-            label="Update"
-            icon="fa-solid fa-check"
-          ></p-button>
-        </div>
       </div>
-    </form>
-  </p-dialog>
+
+      <!-- 3. Name -->
+      <div class="notification-form-field">
+        <label for="edit_user_name">Name</label>
+
+        <input
+          type="text"
+          pInputText
+          id="edit_user_name"
+          [(ngModel)]="newNotification.user_name"
+          name="user_name"
+          required
+        />
+      </div>
+
+      <!-- 4. Email -->
+      <div class="notification-form-field">
+        <label for="edit_user_email">Email</label>
+
+        <input
+          type="email"
+          pInputText
+          id="edit_user_email"
+          [(ngModel)]="newNotification.user_email"
+          name="user_email"
+          required
+          pattern="[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}$"
+        />
+      </div>
+
+      <!-- 5. Phone -->
+      <div class="notification-form-field">
+  <label for="edit_user_phone_number">Phone</label>
+
+  <div class="phone-field">
+    <p-dropdown
+      [options]="countryCodes"
+      [(ngModel)]="newNotification.country_code"
+      name="edit_country_code"
+      optionLabel="code"
+      optionValue="code"
+      appendTo="body"
+      styleClass="phone-country-dropdown"
+  panelStyleClass="phone-country-panel"
+    ></p-dropdown>
+
+    <input
+      type="tel"
+      pInputText
+      id="edit_user_phone_number"
+      [(ngModel)]="newNotification.user_phone_number"
+      name="user_phone_number"
+      required
+      pattern="^[0-9]{10}$"
+      maxlength="10"
+      placeholder="Enter phone number"
+    />
+  </div>
+</div>
+
+      <!-- 6. Messages -->
+      <div
+        class="messages"
+        *ngIf="errorMessage || successMessage"
+      >
+        <p-message
+          severity="error"
+          *ngIf="errorMessage"
+          [text]="errorMessage"
+        ></p-message>
+
+        <p-message
+          severity="success"
+          *ngIf="successMessage"
+          [text]="successMessage"
+        ></p-message>
+      </div>
+
+      <!-- 7. Actions -->
+      <div class="notification-form-actions">
+        <p-button
+          label="Cancel"
+          severity="secondary"
+          (click)="hideEditDialog()"
+          icon="fa-solid fa-xmark"
+        ></p-button>
+
+        <p-button
+          type="submit"
+          label="Update"
+          icon="fa-solid fa-check"
+        ></p-button>
+      </div>
+
+    </div>
+  </form>
+</p-dialog>
+
 </div>

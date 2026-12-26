@@ -1,5 +1,6 @@
 const WebSocket = require('ws');
 const { pool } = require('./db');
+const { checkAndSendAlerts } = require('./services/sensornotificationService');
 
 let wss = null;
 let lastSeenIds = {};
@@ -148,6 +149,7 @@ function initWebSocket(server) {
             byStation: latestCache.byStation,
             stationsConfig: latestCache.stationsConfig
           }));
+          
         }
       } catch (e) {
         // ignore non-json messages
@@ -164,23 +166,47 @@ function initWebSocket(server) {
   });
 
   // Fast background loop: checks every 1.5s for database changes and broadcasts immediately
-  setInterval(async () => {
-    if (!wss || wss.clients.size === 0) return;
+   
 
-    const { changed, data } = await fetchLatestSensorData();
-    if (changed) {
-      broadcast({
-        type: 'LIVE_SENSOR_DATA',
-        timestamp: data.lastUpdated,
-        data: data.allStations,
-        byStation: data.byStation,
-        stationsConfig: data.stationsConfig
-      });
+  // Background loop: check database changes every 1.5 seconds
+  setInterval(async () => {
+    try {
+      const { changed, data } = await fetchLatestSensorData();
+
+      if (!changed) return;
+
+      // 1. Check all six alert types and send matching emails
+      try {
+        await checkAndSendAlerts(data);
+      } catch (alertError) {
+        console.error(
+          '[WebSocket] Alert processing failed:',
+          alertError.message
+        );
+      }
+
+      // 2. Preserve existing live broadcast
+      if (wss && wss.clients.size > 0) {
+        broadcast({
+          type: 'LIVE_SENSOR_DATA',
+          timestamp: data.lastUpdated,
+          data: data.allStations,
+          byStation: data.byStation,
+          stationsConfig: data.stationsConfig
+        });
+      }
+
+    } catch (error) {
+      console.error(
+        '[WebSocket] Background processing failed:',
+        error.message
+      );
     }
   }, 1500);
 
   // Initial fetch to prime cache
   fetchLatestSensorData();
+
 }
 
 /**
