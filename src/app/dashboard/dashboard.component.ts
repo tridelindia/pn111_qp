@@ -431,23 +431,26 @@ export class DashboardComponent implements OnInit, OnDestroy {
   risk!: string;
 
   fetchSensors() {
-    const existingLive = this.BuoyData && this.BuoyData.length > 0 ? this.BuoyData[0] : null;
     const params = new HttpParams().set('fromDate', this.fromDate).set('toDate', this.toDate).set('stationId', this.layout.selectedStationId);
     this.http.get('http://20.21.115.27:3000/api/getSensorDataByStationAndDate', { params }).subscribe(
       (response: any) => {
+        const currentLive = this.BuoyData && this.BuoyData.length > 0 ? this.BuoyData[0] : null;
         this.BuoyData = Array.isArray(response) ? response : [];
         this.checkDataLoaded();
         if (this.BuoyData.length > 0) {
           const httpLatest = this.BuoyData[0];
           const httpTs = new Date(httpLatest.timestamp || httpLatest.datetime || 0).getTime();
-          const liveTs = existingLive ? new Date(existingLive.timestamp || existingLive.datetime || 0).getTime() : 0;
+          const liveTs = currentLive ? new Date(currentLive.timestamp || currentLive.datetime || 0).getTime() : 0;
 
-          if (existingLive && liveTs > httpTs) {
-            this.BuoyData[0] = existingLive;
-            this.updateDashboardWithLiveRecord(existingLive);
+          if (currentLive && liveTs > httpTs) {
+            this.BuoyData[0] = currentLive;
+            this.updateDashboardWithLiveRecord(currentLive);
           } else {
             this.updateDashboardWithLiveRecord(httpLatest);
           }
+        } else if (currentLive) {
+          this.BuoyData = [currentLive];
+          this.updateDashboardWithLiveRecord(currentLive);
         }
       },
       error => console.error('Error fetching sensors:', error)
