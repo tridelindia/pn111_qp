@@ -211,8 +211,12 @@ export class DashboardComponent implements OnInit, OnDestroy {
 
     this.cameraSub = this.cameraSocket.getStationImage$(stationId).subscribe({
       next: (url: string) => {
-        if (url) {
-          this.db_img = url;
+        if (url && url !== this.db_img) {
+          const preloader = new Image();
+          preloader.onload = () => {
+            this.db_img = url;
+          };
+          preloader.src = url;
         }
       },
       error: (err: any) => console.error('[Dashboard] Camera socket error:', err)
