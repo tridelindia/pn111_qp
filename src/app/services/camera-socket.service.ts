@@ -70,6 +70,7 @@ export class CameraSocketService {
 
     const stationKey = data?.station?.toString().trim().toUpperCase();
     if (stationKey) {
+      if (this.stationImages[stationKey] === url) return;
       this.stationImages[stationKey] = url;
       this.stationImagesSubject.next({ ...this.stationImages });
     }

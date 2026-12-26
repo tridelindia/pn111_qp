@@ -700,7 +700,7 @@
         <div class="right">
             <div class="section5">
                 <div class="image_container2">
-                    <img class="live_image" [src]="db_img" (error)="onImageError($event)" alt="Live Camera Feed">
+                    <img class="live_image" [src]="db_img || 'assets/avatars/live4.jpeg'" (error)="onImageError($event)" alt="Live Camera Feed">
                 </div>
                 <!-- <div class="mapp" *ngIf="!sensorsss.includes('meteorology') &&!sensorsss.includes('microflu') ">
                     <div id="ol-map" class="map-containerr"></div>

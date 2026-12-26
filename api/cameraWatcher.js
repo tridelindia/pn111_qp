@@ -105,7 +105,8 @@ async function walkDirectory(dir, emitUpdate, onImageUpdate) {
         const current = latestImages.get(imageData.station);
         if (
           current &&
-          (current.modifiedTime > imageData.modifiedTime ||
+          (current.fileName === imageData.fileName ||
+            current.modifiedTime > imageData.modifiedTime ||
             (current.modifiedTime === imageData.modifiedTime && current.image === imageData.image))
         ) {
           continue;

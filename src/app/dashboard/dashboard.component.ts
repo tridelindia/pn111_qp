@@ -170,7 +170,7 @@ export class DashboardComponent implements OnInit, OnDestroy {
   warning: number = 0;
   danger: number = 0;
   buoyLocation: [number, number] = [0, 0];
-  db_img: string = '';
+  db_img: string = 'assets/avatars/live4.jpeg';
   ststionID!: string;
   StationName!: string;
   toggleMapon() {
