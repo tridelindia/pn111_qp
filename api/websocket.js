@@ -1,9 +1,32 @@
 const WebSocket = require('ws');
 const { pool } = require('./db');
+const { checkAndTriggerNotifications } = require('./controller');
 const {
   startCameraWatcher,
   getLatestCameraPayload,
 } = require('./cameraWatcher');
+
+function triggerNotificationCheck(stationId) {
+  const mockReq = { params: { station_id: stationId }, body: {}, query: {} };
+  const mockRes = {
+    statusCode: 200,
+    status(code) {
+      this.statusCode = code;
+      return this;
+    },
+    json(payload) {
+      if (this.statusCode >= 400) {
+        console.error(`[Notifications] Check failed for ${stationId}:`, payload);
+      } else if (payload?.message) {
+        console.log(`[Notifications] ${stationId}: ${payload.message}`);
+      }
+      return this;
+    }
+  };
+  Promise.resolve(checkAndTriggerNotifications(mockReq, mockRes)).catch((err) => {
+    console.error(`[Notifications] Error checking ${stationId}:`, err.message);
+  });
+}
 
 let wss = null;
 let lastSeenIds = {};
@@ -60,8 +83,12 @@ async function fetchLatestSensorData() {
 
           // Check if this row is newer than what we last saw
           if (lastSeenIds[tableName] !== row.id) {
+            const isNewArrival = lastSeenIds[tableName] !== undefined;
             hasChanges = true;
             lastSeenIds[tableName] = row.id;
+            if (isNewArrival) {
+              triggerNotificationCheck(stationId);
+            }
           }
 
           allStations.push(row);

@@ -2216,6 +2216,7 @@ module.exports = {
   deleteNotification,
   updateNotification,
   updateNotificationStatus,
+  checkAndTriggerNotifications,
   saveLogs,
   updateBins,
   getBins,
