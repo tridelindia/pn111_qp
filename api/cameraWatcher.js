@@ -27,6 +27,7 @@ const IGNORED_DIRS = new Set(['DVRWorkDirectory', '@eaDir', '.git']);
 const VALID_EXTENSIONS = new Set(['.jpg', '.jpeg', '.png']);
 
 const latestImages = new Map();
+const knownFiles = new Set();
 let isScanning = false;
 let missingRootLogged = false;
 
@@ -98,17 +99,17 @@ async function walkDirectory(dir, emitUpdate, onImageUpdate) {
         continue;
       }
 
+      if (knownFiles.has(fullPath)) {
+        continue;
+      }
+      knownFiles.add(fullPath);
+
       try {
         const imageData = await buildImageData(fullPath);
         if (!imageData) continue;
 
         const current = latestImages.get(imageData.station);
-        if (
-          current &&
-          (current.fileName === imageData.fileName ||
-            current.modifiedTime > imageData.modifiedTime ||
-            (current.modifiedTime === imageData.modifiedTime && current.image === imageData.image))
-        ) {
+        if (current && current.modifiedTime >= imageData.modifiedTime) {
           continue;
         }
 
