@@ -362,7 +362,7 @@ export class NotificationComponent implements OnInit {
 
   getStation() {
     this.http.get<any[]>(
-      'http://localhost:3000/api/getStationConfig'
+      `${environment.apiUrl}/getStationConfig`
     ).subscribe({
       next: (response) => {
         console.log('Stations loaded:', response);
@@ -387,7 +387,7 @@ export class NotificationComponent implements OnInit {
 
   getSensorConfig() {
     this.http.get<any[]>(
-      'http://localhost:3000/api/getSensorConfig'
+      `${environment.apiUrl}/getSensorConfig`
     ).subscribe({
       next: (response) => {
         console.log('Sensor configurations:', response);
