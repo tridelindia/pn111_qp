@@ -549,13 +549,13 @@ background-color: #f1f5f9 !important;
   border-radius: 15px !important;
 }
  
-::ng-deep .p-select {
-  height: 40px !important;
-  margin-top: 20px !important;
-  border-radius: 15px !important;
+:host ::ng-deep .p-select {
+  height: 42px !important;
+  margin-top: 0 !important;
+  border-radius: 10px !important;
   background-color: white !important;
   color: black !important;
-  border: solid 1px #ddd !important;
+  border: 1px solid #ddd !important;
 }
  
 ::ng-deep .p-select-label {
@@ -678,5 +678,1006 @@ background-color: #f1f5f9 !important;
   visibility: visible;
   opacity: 1;
 }
+
+/* =========================================================
+   Station-wise parameter selection
+   Used by the Add and Edit notification dialogs.
+   ========================================================= */
+
+
+
+.station-parameter-section > h4,
+.station-parameter-title {
+  margin: 0 0 0.85rem;
+  color: #334155;
+  font-size: 0.95rem;
+  font-weight: 600;
+}
+
+.station-parameter-card {
+  width: 100%;
+  margin-bottom: 0.85rem;
+  padding: 0.85rem;
+  border: 1px solid #dbe3ee;
+  border-radius: 10px;
+  background: #fff;
+  box-sizing: border-box;
+}
+
+.station-parameter-card:last-child {
+  margin-bottom: 0;
+}
+
+.station-parameter-card > h5,
+.station-name-heading {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0 0 0.75rem;
+  color: #1e293b;
+  font-size: 0.9rem;
+  font-weight: 700;
+}
+
+
+
+.sensor-group-title {
+  margin: 0 0 0.55rem;
+  color: #475569;
+  font-size: 0.82rem;
+  font-weight: 600;
+  text-transform: capitalize;
+}
+
+.parameter-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.5rem 0.85rem;
+}
+
+
+
+.parameter-item:hover {
+  border-color: var(--highlight-color, #3b82f6);
+  background: #f1f5f9;
+}
+
+.parameter-item input[type="checkbox"] {
+  flex: 0 0 auto;
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: var(--highlight-color, #3b82f6);
+  cursor: pointer;
+}
+
+.parameter-item label {
+  margin: 0;
+  cursor: pointer;
+}
+
+.no-parameters,
+.no-stations-selected {
+  margin: 0;
+  padding: 0.75rem;
+  border: 1px dashed #cbd5e1;
+  border-radius: 8px;
+  color: #64748b;
+  font-size: 0.82rem;
+  text-align: center;
+}
+
+.station-parameter-summary {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  min-width: 160px;
+}
+
+.station-parameter-summary-item {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+  align-items: baseline;
+  font-size: 0.8rem;
+  line-height: 1.5;
+}
+
+.station-parameter-summary-item strong {
+  color: #334155;
+  font-weight: 600;
+}
+
+
+
+/* Keep the wider nested selection UI usable inside PrimeNG dialogs. */
+:host ::ng-deep .p-dialog .p-dialog-content {
+  overflow-x: hidden;
+}
+
+:host ::ng-deep .p-dialog .station-parameter-section {
+  max-height: 300px;
+  overflow-y: auto;
+}
+
+/* Responsive layout */
+@media (max-width: 768px) {
+  .notification-container {
+    padding: 0.65rem;
+  }
+
+  .header {
+    padding: 0.75rem;
+    gap: 0.75rem;
+    flex-wrap: wrap;
+  }
+
+  .parameter-list {
+    grid-template-columns: 1fr;
+  }
+
  
- 
+
+  .station-parameter-card {
+    padding: 0.65rem;
+  }
+
+  :host ::ng-deep .p-dialog {
+    width: calc(100vw - 1.5rem) !important;
+    max-width: calc(100vw - 1.5rem) !important;
+  }
+
+  :host ::ng-deep .p-dialog .p-dialog-content {
+    padding: 0 1rem 1.25rem;
+  }
+}
+
+@media (max-width: 480px) {
+  .station-parameter-summary {
+    min-width: 120px;
+  }
+
+  .station-parameter-item,
+  .parameter-item {
+    font-size: 0.78rem;
+  }
+
+  :host ::ng-deep .p-dialog .p-dialog-header {
+    padding: 1rem 1rem 0.5rem;
+  }
+}
+
+
+/* =========================================================
+   Notification UI refinement - wider dialogs, clean layout,
+   station-wise parameter cards and readable table summaries.
+   ========================================================= */
+
+/* Wider Add/Edit dialogs */
+:host ::ng-deep .notification-dialog.p-dialog {
+  width: min(56rem, calc(100vw - 2rem)) !important;
+  max-width: calc(100vw - 2rem) !important;
+  max-height: calc(100vh - 2rem);
+  border: 1px solid #e2e8f0;
+  border-radius: 16px;
+  overflow: hidden;
+  box-shadow: 0 22px 60px rgba(15, 23, 42, 0.18);
+}
+
+:host ::ng-deep .notification-dialog .p-dialog-header {
+  padding: 1.25rem 1.5rem 1rem;
+  border-bottom: 1px solid #edf1f6;
+  font-size: 1.08rem;
+  font-weight: 700;
+}
+
+:host ::ng-deep .notification-dialog .p-dialog-content {
+  padding: 1.25rem 1.5rem 1.5rem;
+  overflow-y: auto;
+  overflow-x: hidden;
+}
+
+.notification-dialog-subtitle {
+  display: block;
+  margin-bottom: 1.1rem;
+  color: #64748b;
+  font-size: 0.88rem;
+}
+
+/* Form fields use a compact two-column desktop layout */
+.notification-form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem 1.25rem;
+}
+
+.notification-form-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  min-width: 0;
+}
+
+.notification-form-field > label {
+  color: #475569;
+  font-size: 0.82rem;
+  font-weight: 650;
+}
+
+.notification-form-field .w-full,
+.notification-form-field input,
+.notification-form-field p-dropdown,
+.notification-form-field p-multiselect {
+  width: 100%;
+}
+
+/* Parameter selection gets its own visual workspace */
+
+
+.station-parameter-section-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 1rem;
+}
+
+.station-parameter-section-header h4 {
+  margin: 0;
+  color: #172554;
+  font-size: 0.98rem;
+  font-weight: 750;
+}
+
+.station-parameter-section-header p {
+  margin: 0.25rem 0 0;
+  color: #64748b;
+  font-size: 0.8rem;
+}
+
+.station-parameter-section .station-parameter-card {
+  margin: 0 0 0.9rem;
+  padding: 1rem;
+  border: 1px solid #e0e8f2;
+  border-radius: 12px;
+  background: #fff;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.035);
+}
+
+.station-parameter-section .station-parameter-card:last-child {
+  margin-bottom: 0;
+}
+
+.station-parameter-section .station-name-heading {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  padding-bottom: 0.7rem;
+  margin: 0 0 0.75rem;
+  border-bottom: 1px solid #edf2f7;
+  color: #1e293b;
+  font-size: 0.92rem;
+  font-weight: 750;
+}
+
+.station-parameter-section .sensor-group {
+  margin-top: 0.7rem;
+  padding: 0.75rem;
+  border: 1px solid #edf1f6;
+  border-left: 3px solid #7c9cf5;
+  border-radius: 9px;
+  background: #fbfdff;
+}
+
+.station-parameter-section .sensor-group-title {
+  margin: 0 0 0.65rem;
+  color: #475569;
+  font-size: 0.78rem;
+  font-weight: 750;
+  letter-spacing: 0.035em;
+  text-transform: uppercase;
+}
+
+.station-parameter-section .parameter-list {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.55rem;
+}
+
+.station-parameter-section .parameter-item {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  min-height: 40px;
+  padding: 0.55rem 0.7rem;
+  border: 1px solid #e5eaf1;
+  border-radius: 9px;
+  background: #fff;
+  color: #334155;
+  font-size: 0.79rem;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+  transition: border-color 0.18s ease, background 0.18s ease, box-shadow 0.18s ease;
+}
+
+.station-parameter-section .parameter-item:hover {
+  border-color: #9bb5fa;
+  background: #f7faff;
+  box-shadow: 0 2px 7px rgba(59, 130, 246, 0.08);
+}
+
+.station-parameter-section .parameter-item input[type="checkbox"] {
+  width: 16px;
+  height: 16px;
+  flex: 0 0 16px;
+  margin: 0;
+  accent-color: #4263eb;
+}
+
+.station-parameter-section .parameter-item label {
+  margin: 0;
+  cursor: pointer;
+}
+
+.station-parameter-section .no-stations-selected,
+.station-parameter-section .no-parameters {
+  padding: 1rem;
+  border: 1px dashed #cbd5e1;
+  border-radius: 10px;
+  background: #fff;
+  color: #64748b;
+  font-size: 0.82rem;
+  text-align: center;
+}
+
+/* Form actions stay visible and aligned */
+.notification-form-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.65rem;
+  padding-top: 1rem;
+  margin-top: 1.1rem;
+  border-top: 1px solid #edf1f6;
+}
+
+/* Table: readable station-wise parameter chips */
+:host ::ng-deep .notification-table .p-datatable-table {
+  min-width: 1050px;
+}
+
+:host ::ng-deep .notification-table .p-datatable-thead > tr > th {
+  padding: 0.9rem 0.85rem;
+  background: #f8fafc !important;
+  color: #475569 !important;
+  font-size: 0.76rem;
+  font-weight: 750;
+  letter-spacing: 0.035em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+:host ::ng-deep .notification-table .p-datatable-tbody > tr > td {
+  padding: 0.85rem;
+  vertical-align: top;
+  color: #334155 !important;
+  font-size: 0.84rem;
+}
+
+.station-parameter-table-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+  min-width: 190px;
+  max-width: 310px;
+}
+
+.station-parameter-table-group {
+  padding: 0.5rem 0.6rem;
+  border: 1px solid #e8edf4;
+  border-radius: 9px;
+  background: #fbfcfe;
+}
+
+.station-parameter-table-heading {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin-bottom: 0.4rem;
+  color: #334155;
+  font-size: 0.75rem;
+  font-weight: 750;
+}
+
+.station-parameter-table-heading .station-code {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.13rem 0.42rem;
+  border-radius: 5px;
+  background: #eaf0ff;
+  color: #3154b8;
+  font-size: 0.7rem;
+  font-weight: 750;
+}
+
+.station-parameter-chip-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+}
+
+
+
+.station-parameter-empty {
+  color: #94a3b8;
+  font-size: 0.74rem;
+  font-style: italic;
+}
+
+@media (max-width: 900px) {
+  .station-parameter-section .parameter-list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 640px) {
+  :host ::ng-deep .notification-dialog.p-dialog {
+    width: calc(100vw - 1rem) !important;
+    max-width: calc(100vw - 1rem) !important;
+    max-height: calc(100vh - 1rem);
+  }
+
+  :host ::ng-deep .notification-dialog .p-dialog-header {
+    padding: 1rem 1rem 0.8rem;
+  }
+
+  :host ::ng-deep .notification-dialog .p-dialog-content {
+    padding: 1rem;
+  }
+
+  .notification-form-grid {
+    grid-template-columns: 1fr;
+  }
+
+  
+
+  .station-parameter-section .parameter-list {
+    grid-template-columns: 1fr;
+  }
+
+  .station-parameter-section-header {
+    flex-direction: column;
+  }
+
+  .notification-form-actions {
+    flex-wrap: wrap;
+  }
+}
+
+
+/* =========================================
+   NOTIFICATION DIALOG - MAIN LAYOUT
+========================================= */
+
+:host ::ng-deep .notification-dialog.p-dialog {
+  width: min(1100px, 92vw) !important;
+  max-width: 92vw !important;
+  max-height: 92vh;
+  border-radius: 16px !important;
+  overflow: hidden;
+}
+
+:host ::ng-deep .notification-dialog .p-dialog-header {
+  padding: 20px 26px;
+  border-bottom: 1px solid #e5eaf1;
+}
+
+:host ::ng-deep .notification-dialog .p-dialog-content {
+  padding: 24px 26px;
+  max-height: calc(92vh - 80px);
+  overflow-y: auto;
+  overflow-x: hidden;
+}
+
+/* =========================================
+   FORM GRID
+========================================= */
+
+.notification-form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px 24px;
+}
+
+.notification-form-field {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.notification-form-field > label {
+  color: #334155;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.notification-form-field input,
+.notification-form-field p-multiselect {
+  width: 100%;
+}
+
+.notification-form-field .p-multiselect {
+  width: 100%;
+}
+
+/* =========================================
+   STATION PARAMETER WORKSPACE
+========================================= */
+
+.station-parameter-section {
+  grid-column: 1 / -1;
+  width: 100%;
+  box-sizing: border-box;
+  padding: 20px;
+  margin-top: 4px;
+  border: 1px solid #e2e8f0;
+  border-radius: 14px;
+  background: #f8fafc;
+}
+
+.station-parameter-section-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 18px;
+}
+
+.station-parameter-section-header h4 {
+  margin: 0;
+  color: #1e293b;
+  font-size: 17px;
+  font-weight: 700;
+}
+
+.station-parameter-section-header p {
+  margin: 5px 0 0;
+  color: #64748b;
+  font-size: 13px;
+}
+
+.station-count {
+  padding: 6px 12px;
+  border-radius: 20px;
+  background: #e8efff;
+  color: #3154a5;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+/* Station card */
+
+.station-parameter-card {
+  padding: 18px;
+  margin-bottom: 14px;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  background: #ffffff;
+  box-shadow: 0 2px 7px rgba(15, 23, 42, 0.04);
+}
+
+.station-parameter-card:last-child {
+  margin-bottom: 0;
+}
+
+.station-name-heading {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding-bottom: 13px;
+  margin: 0;
+  border-bottom: 1px solid #edf1f6;
+  color: #1e293b;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.station-name-heading i {
+  color: #4263eb;
+}
+
+.station-name-heading small {
+  color: #64748b;
+  font-size: 12px;
+  font-weight: 500;
+}
+
+/* Sensor group */
+
+.sensor-group {
+  margin-top: 15px;
+  padding: 14px;
+  border: 1px solid #edf1f6;
+  border-left: 3px solid #6385ed;
+  border-radius: 9px;
+  background: #fbfdff;
+}
+
+.sensor-group-title {
+  margin: 0 0 12px;
+  color: #475569;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+}
+
+/* Parameter checkbox grid */
+
+.parameter-list {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.parameter-item {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+  padding: 11px 12px;
+  border: 1px solid #e2e8f0;
+  border-radius: 9px;
+  background: #fff;
+  color: #334155;
+  font-size: 12px;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+  transition: 0.2s ease;
+}
+
+.parameter-item:hover {
+  border-color: #8aa6f5;
+  background: #f4f7ff;
+}
+
+.parameter-item input[type="checkbox"] {
+  width: 16px;
+  height: 16px;
+  flex: 0 0 16px;
+  margin: 0;
+  accent-color: #4263eb;
+  cursor: pointer;
+}
+
+.parameter-item span {
+  flex: 1;
+}
+
+.parameter-item small {
+  color: #64748b;
+  white-space: nowrap;
+}
+
+.no-stations-selected,
+.no-parameters {
+  padding: 14px;
+  border: 1px dashed #cbd5e1;
+  border-radius: 9px;
+  background: white;
+  color: #64748b;
+  font-size: 13px;
+  text-align: center;
+}
+
+/* Messages and actions span full width */
+
+.messages,
+.notification-form-grid > .flex.justify-end {
+  grid-column: 1 / -1;
+}
+
+/* =========================================
+   RESPONSIVE
+========================================= */
+
+@media (max-width: 768px) {
+  .notification-form-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .station-parameter-section {
+    padding: 13px;
+  }
+
+  .parameter-list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  :host ::ng-deep .notification-dialog .p-dialog-content {
+    padding: 16px;
+  }
+}
+
+@media (max-width: 480px) {
+  .parameter-list {
+    grid-template-columns: 1fr;
+  }
+
+  .station-parameter-section-header {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+}
+
+.flex-auto {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin-top: 0;
+  padding: 0;
+}
+
+.items-center {
+  align-items: center;
+  margin-top: 0;
+}
+
+.w-full {
+  width: 100%;
+  border-radius: 15px;
+}
+
+
+/* Table station display */
+
+.table-station-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-width: 100px;
+}
+
+.station-id-chip,
+.station-name-chip {
+  display: inline-flex;
+  padding: 5px 9px;
+  border-radius: 6px;
+  background: #eef2ff;
+  color: #374e9b;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.station-name-chip {
+  background: #f1f5f9;
+  color: #475569;
+}
+
+.station-parameter-table-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  min-width: 190px;
+  max-width: 320px;
+}
+
+.station-parameter-table-group {
+  padding: 9px;
+  border: 1px solid #e2e8f0;
+  border-radius: 9px;
+  background: #fbfcff;
+}
+
+.station-parameter-table-heading {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-bottom: 8px;
+  color: #475569;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.station-code {
+  padding: 3px 7px;
+  border-radius: 5px;
+  background: #e8efff;
+  color: #3154a5;
+  font-weight: 700;
+}
+
+.station-parameter-chip-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.station-parameter-chip {
+  display: inline-flex;
+  padding: 4px 7px;
+  border: 1px solid #dbe7fb;
+  border-radius: 6px;
+  background: #f1f6ff;
+  color: #3154a5;
+  font-size: 11px;
+  overflow-wrap: anywhere;
+}
+
+.station-parameter-empty {
+  color: #94a3b8;
+  font-size: 11px;
+  font-style: italic;
+}
+
+/* Compact station parameter display in table */
+
+.station-parameter-table-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 150px;
+  max-width: 220px;
+}
+
+.station-parameter-table-group {
+  padding: 7px;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  background: #fbfcff;
+}
+
+.station-parameter-table-heading {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 6px;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.station-parameter-chip-list {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+
+.station-parameter-chip {
+  display: inline-block;
+  max-width: 120px;
+  padding: 3px 6px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  border: 1px solid #dbe7fb;
+  border-radius: 5px;
+  background: #f1f6ff;
+  color: #3154a5;
+  font-size: 10px;
+}
+
+.station-parameter-more {
+  display: inline-block;
+  padding: 3px 6px;
+  border-radius: 5px;
+  background: #e2e8f0;
+  color: #334155;
+  font-size: 10px;
+  font-weight: 700;
+  cursor: help;
+}
+
+.station-parameter-empty {
+  color: #94a3b8;
+  font-size: 10px;
+  font-style: italic;
+}
+
+/* Phone number layout */
+.phone-field {
+  display: flex;
+  flex-direction: row;
+  align-items: stretch;
+  gap: 10px;
+  width: 100%;
+  min-width: 0;
+}
+
+.phone-field p-dropdown {
+  flex: 0 0 120px;
+  width: 120px;
+  min-width: 120px;
+}
+
+.phone-field input {
+  flex: 1 1 0;
+  width: 0;
+  min-width: 0;
+  height: 42px;
+  box-sizing: border-box;
+}
+
+:host ::ng-deep .phone-field .p-dropdown {
+  width: 120px !important;
+  height: 42px;
+  box-sizing: border-box;
+}
+
+:host ::ng-deep .phone-field .p-dropdown-label {
+  display: flex;
+  align-items: center;
+}
+
+.notification-form-field {
+  min-width: 0;
+}
+
+@media (max-width: 480px) {
+  .phone-field {
+    gap: 6px;
+  }
+
+  .phone-field p-dropdown,
+  :host ::ng-deep .phone-field .p-dropdown {
+    flex-basis: 105px;
+    width: 105px !important;
+    min-width: 105px;
+  }
+}
+
+:host ::ng-deep .phone-country-panel .p-dropdown-items-wrapper {
+  max-height: 120px !important;
+  overflow-y: auto !important;
+}
+
+/* Phone field alignment */
+.phone-field {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-width: 0;
+}
+
+:host ::ng-deep .phone-field .p-select {
+  flex: 0 0 100px;
+  width: 100px !important;
+  min-width: 100px;
+  height: 42px !important;
+  margin: 0 !important;
+}
+
+:host ::ng-deep .phone-field .p-select-label {
+  display: flex;
+  align-items: center;
+  height: 40px;
+}
+
+.phone-field input {
+  flex: 1;
+  min-width: 0;
+  width: 100%;
+  height: 42px;
+  box-sizing: border-box;
+}
+
+.station-parameter-more {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 8px;
+  border: 1px solid #c7d2fe;
+  border-radius: 6px;
+  background: #e8efff;
+  color: #3154a5;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.station-parameter-more:hover {
+  background: #3154a5;
+  color: white;
+  border-color: #3154a5;
+}

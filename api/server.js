@@ -80,6 +80,7 @@ app.use('/api', userRouter);
 // });
 
 const http = require('http');
+require('dotenv').config();
 const { initWebSocket } = require('./websocket');
 
 const server = http.createServer(app);

@@ -442,6 +442,8 @@ export class SensorComponent implements OnInit {
               !item.param_name?.toLowerCase().includes('fourier') &&
               item.param_name?.toLowerCase() !== 'bt' &&
               !item.param_name?.toLowerCase().includes('bottom')
+              && !item.param_name?.toLowerCase().includes('leak_detection')
+              && !item.param_name?.toLowerCase().includes('intrusion_detection')
             )
             .map((item: any) => ({
               label: this.getLabelPrefix(item.param_name),
@@ -452,7 +454,9 @@ export class SensorComponent implements OnInit {
             (item) => item.name === 'oceanography' &&
               !item.param_name?.toLowerCase().includes('fourier') &&
               item.param_name?.toLowerCase() !== 'bt' &&
-              !item.param_name?.toLowerCase().includes('bottom')
+              !item.param_name?.toLowerCase().includes('bottom') &&
+              !item.param_name?.toLowerCase().includes('leak_detection') &&
+              !item.param_name?.toLowerCase().includes('intrusion_detection')
           );
           console.log(this.tableData);
 
@@ -628,7 +632,10 @@ export class SensorComponent implements OnInit {
         (item) => item.name === 'oceanography' &&
           !item.param_name?.toLowerCase().includes('fourier') &&
           item.param_name?.toLowerCase() !== 'bt' &&
-          !item.param_name?.toLowerCase().includes('bottom')
+          !item.param_name?.toLowerCase().includes('bottom') &&
+        !['leak_detection', 'intrusion_detection'].includes(
+          item.param_name?.toLowerCase() ?? ''
+        )
       );
     } else if (name === 'met') {
       this.tableData = this.sampleData.filter(

@@ -51,8 +51,8 @@ FILE_STABILITY_SECONDS = float(os.environ.get('FILE_STABILITY_SECONDS', 1.5))
 # 2. Database Connection Credentials (edit here or pass via environment variables)
 DB_CONFIG = {
     'host': os.environ.get('DB_HOST', 'localhost'),
-    'port': int(os.environ.get('DB_PORT', 5433)),
-    'database': os.environ.get('DB_NAME', 'db_terra_qatar'),
+    'port': int(os.environ.get('DB_PORT', 5434)),
+    'database': os.environ.get('DB_NAME', 'db_lusail2'),
     'user': os.environ.get('DB_USER', 'postgres'),
     'password': os.environ.get('DB_PASSWORD', 'Tridel@qp@2025')
 }
