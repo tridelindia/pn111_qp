@@ -1,5 +1,9 @@
 const WebSocket = require('ws');
 const { pool } = require('./db');
+const {
+  startCameraWatcher,
+  getLatestCameraPayload,
+} = require('./cameraWatcher');
 
 let wss = null;
 let lastSeenIds = {};
@@ -137,6 +141,12 @@ function initWebSocket(server) {
       }));
     }
 
+    // Immediately send latest camera images for all stations on connect
+    const cameraLatest = getLatestCameraPayload();
+    if (cameraLatest.count > 0) {
+      ws.send(JSON.stringify(cameraLatest));
+    }
+
     ws.on('message', async (raw) => {
       try {
         const msg = JSON.parse(raw);
@@ -148,6 +158,10 @@ function initWebSocket(server) {
             byStation: latestCache.byStation,
             stationsConfig: latestCache.stationsConfig
           }));
+          const cameraLatest = getLatestCameraPayload();
+          if (cameraLatest.count > 0) {
+            ws.send(JSON.stringify(cameraLatest));
+          }
         }
       } catch (e) {
         // ignore non-json messages
@@ -181,6 +195,18 @@ function initWebSocket(server) {
 
   // Initial fetch to prime cache
   fetchLatestSensorData();
+
+  // Start watching local camera folder and broadcast new images to all WS clients
+  startCameraWatcher((imageData) => {
+    console.log(`[CameraWatcher] Updated ${imageData.station}: ${imageData.fileName}`);
+    broadcast({
+      type: 'CAMERA_IMAGE',
+      station: imageData.station,
+      image: imageData.image,
+      fileName: imageData.fileName,
+      updatedAt: imageData.updatedAt,
+    });
+  });
 }
 
 /**

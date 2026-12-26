@@ -1,7 +1,8 @@
 import { Injectable, NgZone } from '@angular/core';
-import { BehaviorSubject, Observable } from 'rxjs';
+import { BehaviorSubject, Observable, Subject } from 'rxjs';
 import { filter, map } from 'rxjs/operators';
 import { BuoyMeasurement } from '../report/report.service';
+import { environment } from '../../environments/environment';
 
 export interface LiveSensorPayload {
   type: string;
@@ -22,6 +23,12 @@ export class WebsocketService {
   private liveDataSubject = new BehaviorSubject<LiveSensorPayload | null>(null);
   public liveData$ = this.liveDataSubject.asObservable();
 
+  private cameraLatestSubject = new BehaviorSubject<any>(null);
+  public cameraLatest$ = this.cameraLatestSubject.asObservable();
+
+  private cameraImageSubject = new Subject<any>();
+  public cameraImage$ = this.cameraImageSubject.asObservable();
+
   public allStations$: Observable<BuoyMeasurement[]> = this.liveData$.pipe(
     filter((payload): payload is LiveSensorPayload => payload !== null && Array.isArray(payload.data)),
     map(payload => payload.data)
@@ -32,10 +39,8 @@ export class WebsocketService {
   }
 
   private getSocketUrl(): string {
-    const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-    const host = window.location.hostname || 'localhost';
-    // API server runs on port 3000
-    return `${protocol}//${host}:3000`;
+    const apiBase = environment.apiUrl.replace(/\/api\/?$/, '');
+    return apiBase.replace(/^http/, 'ws');
   }
 
   public connect(): void {
@@ -60,7 +65,17 @@ export class WebsocketService {
       this.socket.onmessage = (event: MessageEvent) => {
         try {
           const payload = JSON.parse(event.data);
-          if (payload && (payload.type === 'LIVE_SENSOR_DATA' || payload.data)) {
+          if (!payload) return;
+
+          if (payload.type === 'CAMERA_LATEST') {
+            this.ngZone.run(() => {
+              this.cameraLatestSubject.next(payload);
+            });
+          } else if (payload.type === 'CAMERA_IMAGE') {
+            this.ngZone.run(() => {
+              this.cameraImageSubject.next(payload);
+            });
+          } else if (payload.type === 'LIVE_SENSOR_DATA' || (!payload.type && payload.data)) {
             this.ngZone.run(() => {
               this.liveDataSubject.next(payload);
             });

@@ -2,7 +2,13 @@ const express = require('express');
 const bodyParser = require('body-parser');
 const cors = require('cors');
 const { connectDB, pool } = require('./db');
-const userRouter = require('./router')
+const userRouter = require('./router');
+const {
+    IMAGE_ROOT,
+    getLatestCameraPayload,
+    getLatestStationImage,
+    getStationCount,
+} = require('./cameraWatcher');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -25,6 +31,39 @@ app.get('/health', async (req, res) => {
     } catch (err) {
         res.status(500).json({ status: 'error', error: err.message });
     }
+});
+
+app.use('/images', express.static(IMAGE_ROOT));
+
+app.get('/api/camera/health', (req, res) => {
+    res.json({
+        status: 'running',
+        imageRoot: IMAGE_ROOT,
+        stations: getStationCount(),
+    });
+});
+
+app.get('/api/camera/latest', (req, res) => {
+    res.json(getLatestCameraPayload());
+});
+
+app.get('/api/camera/latest/:station', (req, res) => {
+    const image = getLatestStationImage(req.params.station);
+    if (!image) {
+        return res.status(404).json({
+            success: false,
+            message: 'No image found for this station',
+        });
+    }
+    res.json({
+        success: true,
+        data: {
+            station: image.station,
+            image: image.image,
+            fileName: image.fileName,
+            updatedAt: image.updatedAt,
+        },
+    });
 });
 
 app.use('/api', userRouter);

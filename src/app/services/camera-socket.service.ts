@@ -1,15 +1,15 @@
 import { Injectable, NgZone } from '@angular/core';
-import { io, Socket } from 'socket.io-client';
 import { BehaviorSubject, Observable } from 'rxjs';
 import { distinctUntilChanged, filter, map } from 'rxjs/operators';
+import { environment } from '../../environments/environment';
+import { WebsocketService } from './websocket.service';
 
 @Injectable({
   providedIn: 'root'
 })
 export class CameraSocketService {
 
-  private socket: Socket;
-  public readonly serverUrl: string = 'http://trideltechnologiesindia.com:5055';
+  public readonly serverUrl: string = environment.apiUrl.replace(/\/api\/?$/, '');
   public latestImageData: any = null;
   public latestImageUrl: string = '';
 
@@ -17,27 +17,12 @@ export class CameraSocketService {
   private stationImagesSubject = new BehaviorSubject<{ [station: string]: string }>({});
   public stationImages$ = this.stationImagesSubject.asObservable();
 
-  constructor(private ngZone: NgZone) {
-    this.socket = io(
-      this.serverUrl,
-      {
-        transports: ['websocket', 'polling'],
-        reconnection: true,
-        reconnectionAttempts: Infinity,
-        reconnectionDelay: 2000
-      }
-    );
-
-    this.socket.on('connect', () => {
-      console.log('Camera WebSocket connected');
-    });
-
-    this.socket.on('disconnect', () => {
-      console.log('Camera WebSocket disconnected');
-    });
-
-    // Server emits all latest station images on connection
-    this.socket.on('camera:latest', (payload: any) => {
+  constructor(
+    private ngZone: NgZone,
+    private wsService: WebsocketService
+  ) {
+    // Receive all latest station camera images when WebSocket connects
+    this.wsService.cameraLatest$.subscribe((payload: any) => {
       const list = Array.isArray(payload?.data) ? payload.data : (Array.isArray(payload) ? payload : []);
       if (list.length > 0) {
         this.ngZone.run(() => {
@@ -46,11 +31,13 @@ export class CameraSocketService {
       }
     });
 
-    // Server broadcasts individual station image updates
-    this.socket.on('camera:image', (data: any) => {
-      this.ngZone.run(() => {
-        this.updateSingleStationImage(data);
-      });
+    // Receive live station camera image updates from the backend WebSocket
+    this.wsService.cameraImage$.subscribe((data: any) => {
+      if (data) {
+        this.ngZone.run(() => {
+          this.updateSingleStationImage(data);
+        });
+      }
     });
 
     // Fetch latest images immediately on startup as HTTP fallback
@@ -90,7 +77,7 @@ export class CameraSocketService {
 
   private fetchLatestImage(): void {
     if (typeof fetch !== 'undefined') {
-      fetch(`${this.serverUrl}/api/latest`)
+      fetch(`${this.serverUrl}/api/camera/latest`)
         .then(res => res.json())
         .then(res => {
           if (res?.data && Array.isArray(res.data) && res.data.length > 0) {
@@ -144,7 +131,6 @@ export class CameraSocketService {
     if (url.startsWith('/')) {
       return `${this.serverUrl}${url}`;
     }
-    // Replace any placeholder host (like camera-api.yourdomain.com) with the real server URL
     return url.replace(/https?:\/\/[^\/]+/, this.serverUrl);
   }
 
@@ -154,17 +140,15 @@ export class CameraSocketService {
         observer.next(this.latestImageData);
       }
 
-      const handler = (data: any) => {
-        this.ngZone.run(() => {
+      const sub = this.wsService.cameraImage$.subscribe((data: any) => {
+        if (data) {
           this.updateSingleStationImage(data);
           observer.next(data);
-        });
-      };
-
-      this.socket.on('camera:image', handler);
+        }
+      });
 
       return () => {
-        this.socket.off('camera:image', handler);
+        sub.unsubscribe();
       };
     });
   }

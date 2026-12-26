@@ -1,42 +1,54 @@
 #!/usr/bin/env python3
 """
 ================================================================================
- Qatar Marine Monitoring - FTP Buoy Data Ingestion Service
+ Qatar Marine Monitoring - Local Folder Buoy Data Ingestion Service
 ================================================================================
-Continuously listens to the PC system clock and runs ONLY at every hour's:
-  Minute :02, :12, :22, :32, :42, :52
+Continuously watches local station folders under WATCH_ROOT (/home/buoys_data)
+for new Campbell Scientific TOA5 CSV files and inserts records into PostgreSQL.
 
 Station Folder to Database Table Mapping:
-  - Folder 'M10' -> Table 'tb_buoy_m10_measurements'
-  - Folder 'M22' -> Table 'tb_buoy_m22_measurements'
-  - Folder 'M29' -> Table 'tb_buoy_m29_measurements'
-  - Folder 'M40' -> Table 'tb_buoy_m40_measurements'
-  - Folder 'MX'  -> Table 'tb_buoy_mx_measurements'
+  - /home/buoys_data/M10 -> Table 'tb_buoy_m10_measurements'
+  - /home/buoys_data/M22 -> Table 'tb_buoy_m22_measurements'
+  - /home/buoys_data/M29 -> Table 'tb_buoy_m29_measurements'
+  - /home/buoys_data/M40 -> Table 'tb_buoy_m40_measurements'
+  - /home/buoys_data/MX  -> Table 'tb_buoy_mx_measurements'
 
-Tracking files (stored in process_scripts/):
+Tracking files (stored in SCRIPT_DIR):
   - processed.txt : valid files whose records were inserted into DB
-  - invalid.txt   : corrupted/empty/non-TOA5 files
-  - issue.txt     : valid CSV format but DB insert failed (connection/constraint)
+  - invalid.txt   : corrupted/empty/non-TOA5 files (skipped so service never stalls)
+  - issue.txt     : valid CSV format but DB insert failed
+
+Separated Log Files (stored in SCRIPT_DIR/logs/):
+  - output.log  : successful file processing & DB insert counts
+  - error.log   : errors, invalid files, DB failures, and tracebacks
+  - service.log : watcher startup, polling, skipped files, and lifecycle events
 ================================================================================
 """
 
 import os
 import sys
 import csv
-import glob
 import time
-import ftplib
 import signal
 import logging
-from datetime import datetime, timezone, timedelta
+from logging.handlers import RotatingFileHandler
+from datetime import datetime, timezone
 import psycopg2
 from psycopg2 import sql
 
 # ==============================================================================
-# HARDCODED CONFIGURATION
+# CONFIGURATION
 # ==============================================================================
 
-# 1. Database Connection Credentials
+# 1. Local Folder Path to Watch
+WATCH_ROOT = os.environ.get('BUOYS_DATA_DIR', '/home/buoys_data')
+
+# How often (seconds) to scan WATCH_ROOT for new files, and how long a file's
+# size/mtime must remain unchanged before reading (prevents reading partial uploads).
+POLL_INTERVAL_SECONDS = float(os.environ.get('POLL_INTERVAL', 2.0))
+FILE_STABILITY_SECONDS = float(os.environ.get('FILE_STABILITY_SECONDS', 1.5))
+
+# 2. Database Connection Credentials (edit here or pass via environment variables)
 DB_CONFIG = {
     'host': os.environ.get('DB_HOST', 'localhost'),
     'port': int(os.environ.get('DB_PORT', 5433)),
@@ -45,25 +57,7 @@ DB_CONFIG = {
     'password': os.environ.get('DB_PASSWORD', 'Tridel@qp@2025')
 }
 
-# 2. FTP Connection Credentials
-FTP_CONFIG = {
-    'host': os.environ.get('FTP_HOST', 'ftp.trideltechnologiesindia.com'),
-    'port': int(os.environ.get('FTP_PORT', 21)),
-    'user': os.environ.get('FTP_USER', 'tridelftpind'),
-    'password': os.environ.get('FTP_PASSWORD', 'Tridel@Ind'),
-    'remote_dir': os.environ.get('FTP_DIR', ''),
-    'use_tls': os.environ.get('FTP_TLS', 'false').lower() in ('true', '1')
-}
-
-# 3. Exact Clock Schedule (Minutes of Every Hour)
-# Runs ONLY when the PC system clock hits these minutes:
-SCHEDULED_MINUTES = [2, 12, 22, 32, 42, 52]
-
-# Run immediately on startup ONLY if '--now' is passed in command line arguments,
-# otherwise strictly wait for the next scheduled minute according to the PC clock.
-RUN_ON_STARTUP = '--now' in sys.argv
-
-# 4. Station Folder to Database Table Mapping
+# 3. Station Folder to Database Table Mapping
 STATION_MAPPINGS = {
     'M10': {
         'folder': 'M10',
@@ -97,7 +91,7 @@ STATION_MAPPINGS = {
     },
 }
 
-# 5. CSV Column to DB Column Mapping Dictionary
+# 4. CSV Column to DB Column Mapping Dictionary
 COLUMN_MAP = {
     # System / Power / Positioning
     'Batt_Volt_Min': ['battery'],
@@ -105,7 +99,7 @@ COLUMN_MAP = {
     'Lat': ['lat'],
     'Longt': ['lon'],
 
-    # Meteorology (Weather Sensor / Climatronics / Vaisala)
+    # Meteorology
     'CC_Win_Spd': ['wind_speed', 'windspeed'],
     'CC_Win_Dir': ['wind_direction_deg'],
     'CC_Win_Spd_Max': ['wind_gust'],
@@ -117,7 +111,7 @@ COLUMN_MAP = {
     'Avg_visi': ['visibility', 'visibility_nm'],
     'Ins_visi': ['visibility', 'visibility_nm'],
 
-    # Water Quality (YSI / EXO / Idronaut)
+    # Water Quality
     'WTemp_C': ['water_temperature'],
     'SpCond_uScm': ['conductivity'],
     'Sal_PSU': ['salinity'],
@@ -129,7 +123,7 @@ COLUMN_MAP = {
     'BGA_ppb': ['phycoerythrin'],
     'Fluor_ppb': ['fluorescein_dye'],
 
-    # MicroFLU (Hydrocarbons / Oil in Water / PAH)
+    # MicroFLU
     'Oil_mgL': ['oil_in_water'],
     'HC_proc': ['pah'],
     'HC_Avg': ['pah'],
@@ -187,32 +181,93 @@ COLUMN_MAP = {
 
 # Base Paths
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
+LOG_DIR = os.environ.get('LOG_DIR', os.path.join(SCRIPT_DIR, 'logs'))
 PROCESSED_FILE = os.path.join(SCRIPT_DIR, "processed.txt")
 INVALID_FILE = os.path.join(SCRIPT_DIR, "invalid.txt")
 ISSUE_FILE = os.path.join(SCRIPT_DIR, "issue.txt")
 
 
 # ==============================================================================
-# LOGGING SETUP
+# SEPARATED LOGGING SETUP (output.log, error.log, service.log)
 # ==============================================================================
-logging.basicConfig(
-    level=logging.INFO,
-    format='%(asctime)s [%(levelname)s] %(message)s',
-    datefmt='%Y-%m-%d %H:%M:%S'
-)
-logger = logging.getLogger("BuoyFTPService")
+def setup_loggers():
+    os.makedirs(LOG_DIR, exist_ok=True)
+    formatter = logging.Formatter(
+        '%(asctime)s [%(levelname)s] %(message)s',
+        datefmt='%Y-%m-%d %H:%M:%S'
+    )
+
+    # 1. Service / general operational logger -> logs/service.log + stdout
+    service_logger = logging.getLogger("BuoyService")
+    service_logger.setLevel(logging.INFO)
+    service_logger.propagate = False
+
+    svc_handler = RotatingFileHandler(
+        os.path.join(LOG_DIR, "service.log"),
+        maxBytes=10 * 1024 * 1024,
+        backupCount=5,
+        encoding='utf-8'
+    )
+    svc_handler.setFormatter(formatter)
+    service_logger.addHandler(svc_handler)
+
+    stdout_handler = logging.StreamHandler(sys.stdout)
+    stdout_handler.setFormatter(formatter)
+    service_logger.addHandler(stdout_handler)
+
+    # 2. Output / ingestion success logger -> logs/output.log + stdout
+    output_logger = logging.getLogger("BuoyOutput")
+    output_logger.setLevel(logging.INFO)
+    output_logger.propagate = False
+
+    out_handler = RotatingFileHandler(
+        os.path.join(LOG_DIR, "output.log"),
+        maxBytes=10 * 1024 * 1024,
+        backupCount=5,
+        encoding='utf-8'
+    )
+    out_handler.setFormatter(formatter)
+    output_logger.addHandler(out_handler)
+    output_logger.addHandler(stdout_handler)
+
+    # 3. Error logger -> logs/error.log + stderr
+    error_logger = logging.getLogger("BuoyError")
+    error_logger.setLevel(logging.ERROR)
+    error_logger.propagate = False
+
+    err_handler = RotatingFileHandler(
+        os.path.join(LOG_DIR, "error.log"),
+        maxBytes=10 * 1024 * 1024,
+        backupCount=5,
+        encoding='utf-8'
+    )
+    err_handler.setFormatter(formatter)
+    error_logger.addHandler(err_handler)
+
+    stderr_handler = logging.StreamHandler(sys.stderr)
+    stderr_handler.setFormatter(formatter)
+    error_logger.addHandler(stderr_handler)
+
+    return service_logger, output_logger, error_logger
+
+
+service_log, output_log, error_log = setup_loggers()
 
 service_running = True
 
 
 def handle_shutdown(signum, frame):
     global service_running
-    print("\n[Shutdown] Received exit signal. Stopping service gracefully...")
+    service_log.info("Received exit signal (%s). Stopping service gracefully...", signum)
     service_running = False
 
 
 signal.signal(signal.SIGINT, handle_shutdown)
 signal.signal(signal.SIGTERM, handle_shutdown)
+
+
+def rel_key_clean(p):
+    return p.replace('\\', '/')
 
 
 # ==============================================================================
@@ -228,7 +283,7 @@ class TrackingManager:
 
         for p in (self.processed_path, self.invalid_path, self.issue_path):
             if not os.path.exists(p):
-                with open(p, 'w', encoding='utf-8') as f:
+                with open(p, 'w', encoding='utf-8'):
                     pass
 
         self.processed_set = self._load_file(self.processed_path)
@@ -242,134 +297,46 @@ class TrackingManager:
                 for line in f:
                     entry = line.strip().split('|')[0].strip()
                     if entry:
-                        s.add(entry)
-                        s.add(os.path.basename(entry))
+                        s.add(rel_key_clean(entry))
         return s
 
     def is_known(self, rel_path):
-        base = os.path.basename(rel_path)
-        return (
-            rel_path in self.processed_set or base in self.processed_set or
-            rel_path in self.invalid_set or base in self.invalid_set
-        )
+        key = rel_key_clean(rel_path)
+        return key in self.processed_set or key in self.invalid_set
 
     def mark_processed(self, rel_path):
-        base = os.path.basename(rel_path)
-        self.processed_set.add(rel_path)
-        self.processed_set.add(base)
+        key = rel_key_clean(rel_path)
+        self.processed_set.add(key)
         with open(self.processed_path, 'a', encoding='utf-8') as f:
-            f.write(f"{rel_key_clean(rel_path)}\n")
-        self._remove_from_issue(rel_path)
+            f.write(f"{key}\n")
+        self._remove_from_issue(key)
 
     def mark_invalid(self, rel_path, reason="Invalid format"):
-        base = os.path.basename(rel_path)
-        self.invalid_set.add(rel_path)
-        self.invalid_set.add(base)
+        key = rel_key_clean(rel_path)
+        self.invalid_set.add(key)
         ts = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
         with open(self.invalid_path, 'a', encoding='utf-8') as f:
-            f.write(f"{rel_key_clean(rel_path)} | {ts} | {reason}\n")
+            f.write(f"{key} | {ts} | {reason}\n")
 
     def mark_issue(self, rel_path, reason="DB Insert Failed"):
-        base = os.path.basename(rel_path)
-        self.issue_set.add(rel_path)
-        self.issue_set.add(base)
+        key = rel_key_clean(rel_path)
+        self.issue_set.add(key)
         ts = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
         with open(self.issue_path, 'a', encoding='utf-8') as f:
-            f.write(f"{rel_key_clean(rel_path)} | {ts} | {reason}\n")
+            f.write(f"{key} | {ts} | {reason}\n")
 
     def _remove_from_issue(self, rel_path):
-        base = os.path.basename(rel_path)
-        if rel_path in self.issue_set or base in self.issue_set:
-            self.issue_set.discard(rel_path)
-            self.issue_set.discard(base)
+        key = rel_key_clean(rel_path)
+        if key in self.issue_set:
+            self.issue_set.discard(key)
             if os.path.exists(self.issue_path):
                 with open(self.issue_path, 'r', encoding='utf-8', errors='ignore') as f:
                     lines = f.readlines()
                 with open(self.issue_path, 'w', encoding='utf-8') as f:
                     for line in lines:
-                        entry = line.strip().split('|')[0].strip()
-                        if entry != rel_path and entry != base:
+                        entry = rel_key_clean(line.strip().split('|')[0].strip())
+                        if entry != key:
                             f.write(line)
-
-
-def rel_key_clean(p):
-    return p.replace('\\', '/')
-
-
-# ==============================================================================
-# FTP FETCHER
-# ==============================================================================
-class FTPFetcher:
-    """Connects to FTP and downloads new CSV files for each station."""
-
-    def __init__(self, config):
-        self.host = config.get('host', '').strip()
-        self.port = config.get('port', 21)
-        self.user = config.get('user', '').strip()
-        self.password = config.get('password', '').strip()
-        self.remote_dir = config.get('remote_dir', '').strip().rstrip('/')
-        self.use_tls = config.get('use_tls', False)
-
-    def is_configured(self):
-        return bool(self.host)
-
-    def fetch_station(self, station_name, local_dir, tracker):
-        if not self.is_configured():
-            return 0
-
-        remote_folder = f"{self.remote_dir}/{station_name}" if self.remote_dir else f"/{station_name}"
-        ftp = None
-        new_downloads = 0
-
-        try:
-            ftp = ftplib.FTP_TLS() if self.use_tls else ftplib.FTP()
-            ftp.connect(self.host, self.port, timeout=20)
-            if self.user:
-                ftp.login(self.user, self.password)
-            else:
-                ftp.login()
-
-            if self.use_tls:
-                ftp.prot_p()
-
-            ftp.set_pasv(True)
-
-            try:
-                ftp.cwd(remote_folder)
-            except ftplib.error_perm:
-                logger.warning(f"[{station_name}] Remote folder '{remote_folder}' not found on FTP server.")
-                return 0
-
-            file_list = [f for f in ftp.nlst() if f.lower().endswith('.csv')]
-            os.makedirs(local_dir, exist_ok=True)
-
-            for fname in file_list:
-                rel_key = f"{station_name}/{fname}"
-                if tracker.is_known(rel_key):
-                    continue
-
-                local_path = os.path.join(local_dir, fname)
-                try:
-                    with open(local_path, 'wb') as lf:
-                        ftp.retrbinary(f"RETR {fname}", lf.write)
-                    new_downloads += 1
-                    logger.info(f"[{station_name}] Downloaded from FTP: {fname}")
-                except Exception as dl_err:
-                    logger.error(f"[{station_name}] Error downloading {fname}: {dl_err}")
-
-        except Exception as e:
-            logger.error(f"[{station_name}] FTP connection error ({self.host}:{self.port}) - {e}")
-        finally:
-            if ftp:
-                try:
-                    ftp.quit()
-                except Exception:
-                    try:
-                        ftp.close()
-                    except Exception:
-                        pass
-
-        return new_downloads
 
 
 # ==============================================================================
@@ -405,10 +372,10 @@ class BuoyCSVParser:
         with open(file_path, 'r', encoding='utf-8', errors='replace') as f:
             reader = csv.reader(f)
             try:
-                line1_meta = next(reader)
+                _line1_meta = next(reader)
                 line2_headers = next(reader)
-                line3_units = next(reader)
-                line4_proc = next(reader)
+                _line3_units = next(reader)
+                _line4_proc = next(reader)
             except StopIteration:
                 return 'INVALID', 'Truncated header lines'
 
@@ -489,17 +456,28 @@ class DatabaseManager:
         self.cols_cache = {}
 
     def get_conn(self):
-        if self.conn is None or self.conn.closed != 0:
-            self.conn = psycopg2.connect(**self.config)
-            self.conn.autocommit = False
+        if self.conn is not None and self.conn.closed == 0:
+            try:
+                with self.conn.cursor() as cur:
+                    cur.execute("SELECT 1")
+                return self.conn
+            except Exception:
+                self.reset_conn()
+
+        self.conn = psycopg2.connect(**self.config)
+        self.conn.autocommit = False
         return self.conn
+
+    def reset_conn(self):
+        self.close()
+        self.cols_cache.clear()
 
     def get_columns(self, table_name):
         if table_name not in self.cols_cache:
             conn = self.get_conn()
             with conn.cursor() as cur:
                 cur.execute("""
-                    SELECT column_name FROM information_schema.columns 
+                    SELECT column_name FROM information_schema.columns
                     WHERE table_name = %s AND column_name != 'id'
                 """, (table_name,))
                 self.cols_cache[table_name] = set(r[0] for r in cur.fetchall())
@@ -529,7 +507,6 @@ class DatabaseManager:
                     st_id = rec.get('station_id')
                     dt = rec.get('datetime')
 
-                    # Skip duplicate timestamp for this station
                     if self.record_exists(table_name, st_id, dt):
                         continue
 
@@ -553,9 +530,13 @@ class DatabaseManager:
 
             conn.commit()
             return inserted
-        except Exception as e:
-            conn.rollback()
-            raise e
+        except Exception:
+            try:
+                conn.rollback()
+            except Exception:
+                pass
+            self.reset_conn()
+            raise
 
     def close(self):
         if self.conn and self.conn.closed == 0:
@@ -563,203 +544,159 @@ class DatabaseManager:
                 self.conn.close()
             except Exception:
                 pass
+        self.conn = None
 
 
 # ==============================================================================
-# INGESTION CYCLE
+# LOCAL FOLDER WATCHER & PROCESSOR
 # ==============================================================================
-def run_cycle(tracker, db_manager, ftp_fetcher):
-    """Checks all 5 station folders, downloads new files from FTP, and inserts into DB."""
-    start_time = datetime.now()
-    print("\n" + "=" * 80)
-    print(f" [PC Time: {start_time.strftime('%H:%M:%S')}] STARTING INGESTION CYCLE")
-    print("=" * 80)
+class LocalFolderProcessor:
+    """Watches station directories under WATCH_ROOT and processes new CSV files."""
 
-    summary = {}
-    total_new_records = 0
+    def __init__(self, watch_root, tracker, db_manager):
+        self.watch_root = watch_root
+        self.tracker = tracker
+        self.db_manager = db_manager
+        self._pending_stability = {}  # file_path -> (size, mtime, first_seen_monotonic)
 
-    for station_name, config in STATION_MAPPINGS.items():
-        folder_name = config['folder']
-        table_name = config['table']
-        default_lat = config['default_lat']
-        default_lon = config['default_lon']
+    def _is_file_stable(self, file_path, station_name, fname):
+        """Ensure file size and mtime haven't changed recently (upload finished)."""
+        try:
+            stat = os.stat(file_path)
+        except OSError as e:
+            error_log.error("[%s] Cannot stat '%s': %s", station_name, fname, e)
+            self._pending_stability.pop(file_path, None)
+            return False
 
-        station_dir = os.path.join(SCRIPT_DIR, folder_name)
-        os.makedirs(station_dir, exist_ok=True)
+        sig = (stat.st_size, stat.st_mtime)
+        now_mono = time.monotonic()
+        prev = self._pending_stability.get(file_path)
 
-        print(f"\n--- [Station: {station_name}] Checking Folder '{folder_name}' (Target Table: '{table_name}') ---")
+        if prev is None:
+            service_log.info("[%s] Waiting %.1fs for file stability: %s",
+                             station_name, FILE_STABILITY_SECONDS, fname)
+            self._pending_stability[file_path] = (sig[0], sig[1], now_mono)
+            return False
 
-        # 1. Fetch new files from FTP
-        if ftp_fetcher.is_configured():
-            new_dl = ftp_fetcher.fetch_station(folder_name, station_dir, tracker)
-            if new_dl > 0:
-                logger.info(f"[{station_name}] Downloaded {new_dl} new files from FTP.")
+        if prev[0] != sig[0] or prev[1] != sig[1]:
+            self._pending_stability[file_path] = (sig[0], sig[1], now_mono)
+            return False
 
-        # 2. Check local files in this station directory
-        all_files = sorted(glob.glob(os.path.join(station_dir, "*.csv")))
-        total_files = len(all_files)
-        new_files = [f for f in all_files if not tracker.is_known(f"{folder_name}/{os.path.basename(f)}")]
+        if now_mono - prev[2] >= FILE_STABILITY_SECONDS:
+            self._pending_stability.pop(file_path, None)
+            return True
 
-        already_tracked = total_files - len(new_files)
-        logger.info(
-            f"[{station_name}] Total files: {total_files} | Already tracked: {already_tracked} | New files to process: {len(new_files)}"
-        )
+        return False
 
-        # 3. If no new files, skip this folder cleanly
-        if not new_files:
-            logger.info(f"[{station_name}] --> No new files to process. Skipping folder.")
-            summary[station_name] = {'status': 'Skipped (no new files)', 'records': 0}
-            continue
+    def _find_csv_files(self, station_dir):
+        """Recursively find all .csv/.CSV files under station_dir."""
+        found = []
+        for root, _dirs, files in os.walk(station_dir):
+            for fname in files:
+                if fname.lower().endswith('.csv'):
+                    found.append(os.path.join(root, fname))
+        found.sort()
+        return found
 
-        # 4. Process new files
-        succ_files = 0
-        succ_records = 0
-        inv_files = 0
-        issue_files = 0
+    def scan_once(self):
+        """Scan all configured station folders and process any new stable CSV files."""
+        total_inserted = 0
 
-        for idx, file_path in enumerate(new_files, 1):
-            fname = os.path.basename(file_path)
-            rel_key = f"{folder_name}/{fname}"
+        for station_name, config in STATION_MAPPINGS.items():
+            folder_name = config['folder']
+            table_name = config['table']
+            default_lat = config['default_lat']
+            default_lon = config['default_lon']
 
-            print(f"  [{station_name}] [{idx}/{len(new_files)}] Parsing '{fname}'...")
-
-            status, result = BuoyCSVParser.parse(file_path, station_name, default_lat, default_lon)
-
-            if status == 'INVALID':
-                reason = result
-                print(f"      \\-- [INVALID] {reason}. Added to invalid.txt")
-                tracker.mark_invalid(rel_key, reason)
-                inv_files += 1
+            station_dir = os.path.join(self.watch_root, folder_name)
+            if not os.path.isdir(station_dir):
                 continue
 
-            records = result
-            try:
-                inserted = db_manager.insert_records(table_name, records)
-                print(f"      \\-- [SUCCESS] Inserted {inserted} new records into {table_name}. Added to processed.txt")
-                tracker.mark_processed(rel_key)
-                succ_files += 1
-                succ_records += inserted
-                total_new_records += inserted
-            except Exception as db_err:
-                print(f"      \\-- [ISSUE] DB insert failed: {db_err}. Added to issue.txt")
-                tracker.mark_issue(rel_key, f"DB Error: {str(db_err)}")
-                issue_files += 1
+            all_files = self._find_csv_files(station_dir)
+            for file_path in all_files:
+                fname = os.path.basename(file_path)
+                rel_sub = os.path.relpath(file_path, station_dir)
+                rel_key = rel_key_clean(f"{folder_name}/{rel_sub}")
 
-        summary[station_name] = {
-            'status': f"Processed {succ_files}/{len(new_files)} new files",
-            'records': succ_records,
-            'invalid': inv_files,
-            'issues': issue_files
-        }
+                if self.tracker.is_known(rel_key):
+                    continue
 
-    duration = (datetime.now() - start_time).total_seconds()
-    print("\n" + "-" * 80)
-    print(f" CYCLE FINISHED in {duration:.2f}s | Total new records inserted across all tables: {total_new_records}")
-    print("-" * 80)
-    for st_name, res in summary.items():
-        print(f"   Station {st_name:<4}: {res['status']} ({res.get('records', 0)} new records)")
-    print("=" * 80)
+                if not self._is_file_stable(file_path, station_name, rel_sub):
+                    continue
 
+                service_log.info("[%s] Processing new file: %s (target: %s)", station_name, rel_sub, table_name)
 
-# ==============================================================================
-# PC TIME SCHEDULER
-# ==============================================================================
-def get_next_scheduled_target(scheduled_minutes, now):
-    """
-    Looks at the current PC time and calculates the next upcoming target datetime
-    matching one of scheduled_minutes (:02, :12, :22, :32, :42, :52).
-    """
-    sorted_mins = sorted(set(scheduled_minutes))
-    curr_min = now.minute
+                try:
+                    status, result = BuoyCSVParser.parse(file_path, station_name, default_lat, default_lon)
+                except Exception as parse_err:
+                    error_log.exception("[%s] Unexpected parse error for %s: %s", station_name, fname, parse_err)
+                    self.tracker.mark_invalid(rel_key, f"Parse exception: {parse_err}")
+                    # Exit non-zero so systemd restarts cleanly without stalling
+                    raise
 
-    # Check for a target minute later in the current hour
-    for m in sorted_mins:
-        if m > curr_min:
-            return now.replace(minute=m, second=0, microsecond=0)
+                if status == 'INVALID':
+                    reason = result
+                    error_log.error("[%s] Invalid file '%s': %s (recorded in invalid.txt)", station_name, fname, reason)
+                    self.tracker.mark_invalid(rel_key, reason)
+                    continue
 
-    # Otherwise, it wraps to the first scheduled minute of the next hour
-    next_hour = (now + timedelta(hours=1)).replace(minute=sorted_mins[0], second=0, microsecond=0)
-    return next_hour
+                records = result
+                try:
+                    inserted = self.db_manager.insert_records(table_name, records)
+                    self.tracker.mark_processed(rel_key)
+                    output_log.info(
+                        "[%s] SUCCESS: '%s' -> inserted %d/%d records into %s",
+                        station_name, fname, inserted, len(records), table_name
+                    )
+                    total_inserted += inserted
+                except Exception as db_err:
+                    error_log.exception(
+                        "[%s] DB insert failed for '%s' into %s: %s",
+                        station_name, fname, table_name, db_err
+                    )
+                    self.tracker.mark_issue(rel_key, f"DB Error: {db_err}")
+                    # Re-raise so systemd stops and restarts immediately without pausing
+                    raise
+
+        return total_inserted
 
 
 def main():
-    print("=" * 80)
-    print(" QATAR BUOY DATA INGESTION SERVICE (PC TIME SYNCHRONIZED)")
-    print("=" * 80)
-    print(f" Current PC Time    : {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}")
-    print(f" Target Database    : {DB_CONFIG['database']} @ {DB_CONFIG['host']}:{DB_CONFIG['port']}")
-    print(f" Database User      : {DB_CONFIG['user']}")
-    ftp_info = f"{FTP_CONFIG['host']}:{FTP_CONFIG['port']} (user: {FTP_CONFIG['user']})" if FTP_CONFIG.get('host') else "Disabled"
-    print(f" FTP Server         : {ftp_info}")
-    mins_str = ", ".join(f":{m:02d}" for m in sorted(SCHEDULED_MINUTES))
-    print(f" Fixed Schedule     : Every hour strictly at minutes [{mins_str}]")
-    print(" Station Folders & Target Tables:")
+    service_log.info("=" * 72)
+    service_log.info("QATAR BUOY LOCAL FOLDER INGESTION SERVICE STARTING")
+    service_log.info("Watch Root      : %s", WATCH_ROOT)
+    service_log.info("Target Database : %s @ %s:%s (user: %s)",
+                     DB_CONFIG['database'], DB_CONFIG['host'], DB_CONFIG['port'], DB_CONFIG['user'])
+    service_log.info("Poll Interval   : %.1fs | Stability Wait: %.1fs",
+                     POLL_INTERVAL_SECONDS, FILE_STABILITY_SECONDS)
+    service_log.info("Logs Directory  : %s (output.log, error.log, service.log)", LOG_DIR)
     for st_name, cfg in STATION_MAPPINGS.items():
-        print(f"   * Folder: {cfg['folder']:<4}  -->  Table: {cfg['table']}")
-    print(f" Tracking Files     : processed.txt, invalid.txt, issue.txt in {SCRIPT_DIR}")
-    print("=" * 80)
+        service_log.info("  Station %-4s -> %s/%s -> %s", st_name, WATCH_ROOT, cfg['folder'], cfg['table'])
+    service_log.info("=" * 72)
+
+    if not os.path.isdir(WATCH_ROOT):
+        error_log.error("Watch directory does not exist: %s", WATCH_ROOT)
+        sys.exit(1)
 
     tracker = TrackingManager(PROCESSED_FILE, INVALID_FILE, ISSUE_FILE)
     db_manager = DatabaseManager(DB_CONFIG)
-    ftp_fetcher = FTPFetcher(FTP_CONFIG)
+    processor = LocalFolderProcessor(WATCH_ROOT, tracker, db_manager)
 
-    # If --now was passed, run immediately once on startup
-    if RUN_ON_STARTUP and service_running:
-        logger.info("[Manual Override --now] Running immediate check on startup...")
-        try:
-            run_cycle(tracker, db_manager, ftp_fetcher)
-        except Exception as e:
-            logger.error(f"Error in startup cycle: {e}")
-
-    logger.info("[Scheduler] Service active. Listening to PC system clock. Press Ctrl+C to stop.")
-
+    exit_code = 0
     try:
         while service_running:
-            now = datetime.now()
-
-            # Check if current PC minute is one of the scheduled minutes and we haven't run it yet this second
-            # Calculate the next target time on the PC clock
-            next_target = get_next_scheduled_target(SCHEDULED_MINUTES, now)
-            seconds_remaining = (next_target - now).total_seconds()
-            mins_rem = int(seconds_remaining // 60)
-            secs_rem = int(seconds_remaining % 60)
-
-            logger.info(
-                f"[PC Clock: {now.strftime('%H:%M:%S')}] Next scheduled run strictly at {next_target.strftime('%H:%M:%S')} "
-                f"(in {mins_rem}m {secs_rem:02d}s). Waiting for PC clock..."
-            )
-
-            # Wait until the PC clock hits the exact target time
-            while service_running:
-                current_now = datetime.now()
-                remaining = (next_target - current_now).total_seconds()
-                if remaining <= 0:
-                    break
-                # Check PC time every second
-                time.sleep(min(remaining, 1.0))
-
-            if not service_running:
-                break
-
-            # PC clock reached the exact scheduled minute!
-            alarm_time = datetime.now()
-            logger.info(
-                f"[PC Clock: {alarm_time.strftime('%H:%M:%S')}] Clock reached scheduled minute :{alarm_time.minute:02d}! "
-                f"Starting ingestion across all stations..."
-            )
-            try:
-                run_cycle(tracker, db_manager, ftp_fetcher)
-            except Exception as cycle_err:
-                logger.error(f"[Scheduler] Error during scheduled cycle: {cycle_err}")
-
-            # Small sleep to ensure we don't re-trigger within the same second
-            time.sleep(2)
-
+            processor.scan_once()
+            time.sleep(POLL_INTERVAL_SECONDS)
     except KeyboardInterrupt:
-        pass
+        service_log.info("Interrupted by user.")
+    except Exception as fatal_err:
+        error_log.exception("Fatal error encountered; exiting so systemd can restart service: %s", fatal_err)
+        exit_code = 1
     finally:
         db_manager.close()
-        logger.info("[Shutdown] Service stopped. Goodbye!")
+        service_log.info("Service stopped (exit_code=%d).", exit_code)
+
+    sys.exit(exit_code)
 
 
 if __name__ == '__main__':

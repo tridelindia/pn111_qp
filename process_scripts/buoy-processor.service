@@ -1,0 +1,23 @@
+[Unit]
+Description=Qatar Buoy Data Local Folder Ingestion Service
+After=network.target postgresql.service docker.service
+Wants=network.target
+
+[Service]
+Type=simple
+User=root
+WorkingDirectory=/home/temsadmin/process_scripts
+Environment="BUOYS_DATA_DIR=/home/buoys_data"
+Environment="DB_HOST=localhost"
+Environment="DB_PORT=5433"
+Environment="DB_NAME=db_terra_qatar"
+Environment="DB_USER=postgres"
+Environment="DB_PASSWORD=Tridel@qp@2025"
+Environment="PYTHONUNBUFFERED=1"
+ExecStart=/usr/bin/python3 /home/temsadmin/process_scripts/ftp_processor.py
+Restart=always
+RestartSec=5
+StartLimitIntervalSec=0
+
+[Install]
+WantedBy=multi-user.target

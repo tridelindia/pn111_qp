@@ -43,6 +43,9 @@ services:
       DB_NAME: ${DB_NAME:-db_terra_qatar}
       DB_USER: ${DB_USER:-postgres}
       DB_PASSWORD: ${DB_PASSWORD:-Tridel@qp@2025}
+      CAMERA_IMAGE_ROOT: /home/buoys_data/camera
+    volumes:
+      - ${CAMERA_IMAGE_ROOT:-/home/buoys_data/camera}:/home/buoys_data/camera:ro
     ports:
       - "${PROD_BACKEND_PORT:-3000}:${PROD_BACKEND_PORT:-3000}"
     depends_on:
@@ -102,6 +105,9 @@ services:
       DB_NAME: ${DB_NAME:-db_terra_qatar}
       DB_USER: ${DB_USER:-postgres}
       DB_PASSWORD: ${DB_PASSWORD:-Tridel@qp@2025}
+      CAMERA_IMAGE_ROOT: /home/buoys_data/camera
+    volumes:
+      - ${CAMERA_IMAGE_ROOT:-/home/buoys_data/camera}:/home/buoys_data/camera:ro
     ports:
       - "${STAGING_BACKEND_PORT:-3001}:${STAGING_BACKEND_PORT:-3001}"
     depends_on:
