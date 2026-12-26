@@ -1,7 +1,7 @@
 const bcrypt = require("bcrypt");
 const { pool } = require("./db");
 const moment = require("moment/moment");
-const sendEmail = require("./sendEmail");
+const { sendEmail } = require("./services/msMailService");
 const { last } = require("rxjs");
 require("dotenv").config();
 

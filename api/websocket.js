@@ -1,6 +1,7 @@
 const WebSocket = require('ws');
 const { pool } = require('./db');
 const { checkAndTriggerNotifications } = require('./controller');
+const { checkAndSendAlerts } = require('./services/sensorNotificationService');
 const {
   startCameraWatcher,
   getLatestCameraPayload,
