@@ -429,6 +429,26 @@ export class NotificationComponent implements OnInit {
         };
       });
 
+      const existingParamNames = new Set(
+        sensorGroups.flatMap(g =>
+          (g.parameters || []).map((p: any) => String(p.param_name || '').trim().toLowerCase())
+        )
+      );
+
+      const alertParams: any[] = [];
+      if (!existingParamNames.has('leak_detection')) {
+        alertParams.push({ param_name: 'leak_detection', name: 'system alerts' });
+      }
+      if (!existingParamNames.has('intrusion_detection')) {
+        alertParams.push({ param_name: 'intrusion_detection', name: 'system alerts' });
+      }
+      if (alertParams.length > 0) {
+        sensorGroups.push({
+          name: 'system alerts',
+          parameters: alertParams
+        });
+      }
+
       return {
         ...station,
         sensor_groups: sensorGroups
