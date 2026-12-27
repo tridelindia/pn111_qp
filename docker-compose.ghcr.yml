@@ -74,7 +74,7 @@ services:
     environment:
       BACKEND_PORT: ${PROD_BACKEND_PORT:-3000}
     ports:
-      - "${PROD_FRONTEND_PORT:-80}:80"
+      - "${PROD_FRONTEND_PORT:-8080}:80"
     depends_on:
       backend_production:
         condition: service_healthy
@@ -166,8 +166,31 @@ services:
       REPO_USER: ${GHCR_USER:-}
       REPO_PASS: ${GHCR_TOKEN:-}
 
+  # ========================================================
+  # 7. CADDY REVERSE PROXY (Automatic Free Let's Encrypt SSL)
+  # ========================================================
+  caddy:
+    image: caddy:2-alpine
+    container_name: qatar_caddy_ssl
+    restart: always
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - frontend_production
+      - frontend_staging
+    networks:
+      - qatar_prod_network
+      - qatar_staging_network
+
 volumes:
   qatar_db_data:
+  caddy_data:
+  caddy_config:
 
 networks:
   qatar_prod_network:

@@ -5,6 +5,7 @@ import { LayoutComponent } from '../../layout/layout.component';
 import { SunShineComponent, SunshineData } from "../sun-shine/sun-shine.component";
 import { ToggleSwitchModule } from 'primeng/toggleswitch';
 import { FormsModule } from '@angular/forms';
+import { environment } from '../../../environments/environment';
 
 export interface RadiationEntry {
   datetime?: string;
@@ -138,7 +139,7 @@ startDate.setHours(0, 0, 0, 0);
     .set('fromDate', this.fromDate)
     .set('toDate', this.toDate)
     .set('stationId', this.stationId);
-    const apiUrl = 'http://20.21.115.27:3000/api/getSensorDataByStationAndDate';
+    const apiUrl = `${environment.apiUrl}/getSensorDataByStationAndDate`;
 
   this.http.get<any[]>(apiUrl, { params }).subscribe(data => {
     console.log("API data received:", data);

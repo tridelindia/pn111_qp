@@ -7,6 +7,7 @@ import { HttpClient, HttpClientModule } from '@angular/common/http';
 import { MultiSelectModule } from 'primeng/multiselect';
 import { LoggingService } from '../../users/service/users/logging.service';
 import { ToastrModule, ToastrService } from 'ngx-toastr';
+import { environment } from '../../../environments/environment';
 
 interface Sensors {
   id: number;
@@ -398,7 +399,7 @@ export class SensorComponent implements OnInit {
 
   saveData() {
     try {
-      this.http.get('http://20.21.115.27:3000/api/getSensorConfig').subscribe(
+      this.http.get(`${environment.apiUrl}/getSensorConfig`).subscribe(
         (response: any) => {
           console.log('sensorvalise', response);
 
@@ -502,7 +503,7 @@ export class SensorComponent implements OnInit {
       );
 
       this.http
-        .get('http://20.21.115.27:3000/api/getBin')
+        .get(`${environment.apiUrl}/getBin`)
         .subscribe((response: any) => {
           console.log('binsss', response);
           this.bin1 = response[0].value;
@@ -547,7 +548,7 @@ export class SensorComponent implements OnInit {
     };
 
     this.http
-      .post('http://20.21.115.27:3000/api/updateSensor', payload)
+      .post(`${environment.apiUrl}/updateSensor`, payload)
       .subscribe(
         (response: any) => {
           console.log(response);
@@ -584,7 +585,7 @@ export class SensorComponent implements OnInit {
         { id: 4, value: this.bin4 },
       ];
       this.http
-        .post('http://20.21.115.27:3000/api/updatebinss', { bins })
+        .post(`${environment.apiUrl}/updatebinss`, { bins })
         .subscribe((response: any) => {
           console.log('bins', response);
 
@@ -661,7 +662,7 @@ export class SensorComponent implements OnInit {
 
   getStationConfig() {
     this.http
-      .get('http://20.21.115.27:3000/api/getHomeConfig')
+      .get(`${environment.apiUrl}/getHomeConfig`)
       .subscribe((data: any) => {
         this.stations = data.map((item: any) => {
           const selected = [
@@ -714,7 +715,7 @@ export class SensorComponent implements OnInit {
     console.log('Updating station with payload:', payload);
 
     this.http
-      .put('http://20.21.115.27:3000/api/updateHomeConfig', payload)
+      .put(`${environment.apiUrl}/updateHomeConfig`, payload)
       .subscribe({
         next: (res) => {
           console.log('Update successful:', res);

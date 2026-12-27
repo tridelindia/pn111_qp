@@ -23,6 +23,7 @@ import { ToastModule } from 'primeng/toast';
 import { LayoutComponent } from '../layout/layout.component';
 import { DropdownModule } from 'primeng/dropdown';
 import { DropdownChangeEvent } from 'primeng/dropdown';
+import { environment } from '../../environments/environment';
 
 interface param {
   param_name: string;
@@ -631,7 +632,7 @@ onPickerTap(state: 'date' | 'week' | 'month' | 'year') {
 
   isMeteriology: boolean = true;
   ngOnInit(): void {
-    this.http.get('http://20.21.115.27:3000/api/getBin').subscribe(
+    this.http.get(`${environment.apiUrl}/getBin`).subscribe(
       (response: any) => {
         console.log("binsss", response)
         this.Bins = response
@@ -651,7 +652,7 @@ onPickerTap(state: 'date' | 'week' | 'month' | 'year') {
     this.toDate = this.formatDateLocal(new Date(endDate));
 
     this.selectedDate = [startDate, endDate];
-    this.http.get('http://20.21.115.27:3000/api/getStationConfig').subscribe(
+    this.http.get(`${environment.apiUrl}/getStationConfig`).subscribe(
       (response: any) => {
         let abcd: any[] = [];
         abcd = response;
@@ -747,7 +748,7 @@ onPlotSelect(event: DropdownChangeEvent): void {
       //     .set('toDate',toDate)
       //     .set('station_id', id[0].stationId);
       //     console.log("params", params);
-      //     this.http.get('http://20.21.115.27:3000/api/getSensorDataByDate', {params} ).subscribe(
+      //     this.http.get(`${environment.apiUrl}/getSensorDataByDate`, {params} ).subscribe(
       //       (response: any) => {
       //         this.Buoy = response;
       //         //console.log("buoy",this.Buoy, this.filteredparams);
@@ -794,7 +795,7 @@ onPlotSelect(event: DropdownChangeEvent): void {
     this.selectedMultix2 = '';
     this.selectedMultiStationParam = '';
 
-    this.http.get('http://20.21.115.27:3000/api/getSensorConfig').subscribe(
+    this.http.get(`${environment.apiUrl}/getSensorConfig`).subscribe(
       (response: any) => {
         //console.log(response);
         const rawList: any[] = response || [];
@@ -1239,7 +1240,7 @@ if(val==='html'){
       .set('fromDate', this.fromDate)
       .set('toDate', this.toDate)
       .set('station_id', filter[0].stationId);
-    this.http.get('http://20.21.115.27:3000/api/getSensorDataByDate', { params }).subscribe(
+    this.http.get(`${environment.apiUrl}/getSensorDataByDate`, { params }).subscribe(
       (data: any) => {
         console.log("buoys data === ", data);
         this.buoyData = data
@@ -1254,7 +1255,7 @@ if(val==='html'){
   }
 
   fetchSensor() {
-    // this.http.get('http://20.21.115.27:3000/api/getSensorConfig').subscribe(
+    // this.http.get(`${environment.apiUrl}/getSensorConfig`).subscribe(
     //   (response:any)=>{
     //     console.log("sensor",response)
     //     this.sensorData = response

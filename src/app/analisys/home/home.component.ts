@@ -7,6 +7,7 @@ import { HttpClient, HttpClientModule, HttpParams } from '@angular/common/http';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Station } from '../model/station.model';
+import { environment } from '../../../environments/environment';
 export interface singleAxis{
   name:string;
   value: string;
@@ -100,7 +101,7 @@ changetiMulOne(){
     const params = new HttpParams()
     .set('fromDate',fromDate)
     .set('toDate',toDate);
-    this.http.get('http://20.21.115.27:3000/api/getSensorDataByDate', { params }).subscribe(
+    this.http.get(`${environment.apiUrl}/getSensorDataByDate`, { params }).subscribe(
       (data:any) => {
         console.log("",data);
         this.buoyData =data
@@ -115,7 +116,7 @@ changetiMulOne(){
   }
 
 fetchSensor(){
-  this.http.get('http://20.21.115.27:3000/api/getSensorConfig').subscribe(
+  this.http.get(`${environment.apiUrl}/getSensorConfig`).subscribe(
     (response:any)=>{
       console.log("sensor",response)
       this.sensorData = response

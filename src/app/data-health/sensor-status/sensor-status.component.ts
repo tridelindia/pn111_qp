@@ -3,6 +3,7 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { HttpClient } from '@angular/common/http';
 import { LayoutComponent } from '../../layout/layout.component';
+import { environment } from '../../../environments/environment';
 
 interface SensorStatus {
   name: string;
@@ -51,7 +52,7 @@ export class SensorStatusComponent implements OnInit {
 
   private fetchLastSensorData(stationId: string) {
     this.isLoading = true;
-    this.http.get('http://20.21.115.27:3000/api/getLastSensorData', {
+    this.http.get(`${environment.apiUrl}/getLastSensorData`, {
       params: { station_id: stationId }
     }).subscribe({
       next: (data: any) => {

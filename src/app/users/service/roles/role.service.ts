@@ -2,13 +2,14 @@ import { HttpClient } from '@angular/common/http';
 import { Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
 import { Role } from '../../models/role.model';
+import { environment } from '../../../../environments/environment';
  
 @Injectable({
   providedIn: 'root'
 })
 export class RoleService {
  
-  private baseUrl = 'http://20.21.115.27:3000/api/roles';
+  private baseUrl = `${environment.apiUrl}/roles`;
  
   constructor(private http: HttpClient) { }
  

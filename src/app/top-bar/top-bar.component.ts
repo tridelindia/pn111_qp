@@ -8,6 +8,7 @@ import { LayoutComponent } from '../layout/layout.component';
 import { set } from 'ol/transform';
 import { StationconfigService } from '../home/homeService/stationconfig.service';
 import { ReportService } from '../report/report.service';
+import { environment } from '../../environments/environment';
 interface Station{
     station_id: string; station_name: string; sensors:string[], status:string
   }
@@ -158,7 +159,7 @@ export class TopBarComponent implements OnInit{
     }
 
     getStation(){
-        this.http.get('http://20.21.115.27:3000/api/getStationConfig').subscribe(
+        this.http.get(`${environment.apiUrl}/getStationConfig`).subscribe(
             (response: any) => {
                 console.log( "Stations",response);
                 let stationsss:Station[]=[]

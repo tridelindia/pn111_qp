@@ -7,6 +7,7 @@ import { LoggingService } from '../../users/service/users/logging.service';
 import { ButtonModule } from 'primeng/button';
 import { TooltipModule } from 'primeng/tooltip';
 import { ToastrModule, ToastrService } from 'ngx-toastr';
+import { environment } from '../../../environments/environment';
 
 interface BuoyDetails{
   buoy_id: string;
@@ -168,7 +169,7 @@ onSelect(status: string) {
 
 
   getStation(){
-    this.http.get('http://20.21.115.27:3000/api/getStationConfig').subscribe(
+    this.http.get(`${environment.apiUrl}/getStationConfig`).subscribe(
       (response: any) => {
         console.log(response);
         
@@ -435,7 +436,7 @@ index!:number;
 
   this.addStationData = newStation;
 
-   this.http.post('http://20.21.115.27:3000/api/addStation', this.addStationData).subscribe(
+   this.http.post(`${environment.apiUrl}/addStation`, this.addStationData).subscribe(
     (response) => {
       this.getStation();
 
@@ -526,7 +527,7 @@ index!:number;
 
   console.log('Updating Station:', updatingStation);
 
-   this.http.post('http://20.21.115.27:3000/api/editStation', updatingStation).subscribe(
+   this.http.post(`${environment.apiUrl}/editStation`, updatingStation).subscribe(
     (response) => {
       this.toast.success('Station details updated successfully', 'Success');
       this.getStation();

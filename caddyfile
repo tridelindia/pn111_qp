@@ -1,0 +1,7 @@
+lusailtems.com {
+    reverse_proxy frontend_production:80
+}
+
+staging.lusailtems.com {
+    reverse_proxy frontend_staging:80
+}

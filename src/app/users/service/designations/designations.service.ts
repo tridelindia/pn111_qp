@@ -1,12 +1,13 @@
 import { Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
+import { environment } from '../../../../environments/environment';
  
 @Injectable({
   providedIn: 'root'
 })
 export class DesignationsService {
  
-  private baseUrl = 'http://20.21.115.27:3000/api/designations';
+  private baseUrl = `${environment.apiUrl}/designations`;
  
   constructor(private http: HttpClient) {}
  

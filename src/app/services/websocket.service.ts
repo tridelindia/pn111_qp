@@ -40,6 +40,10 @@ export class WebsocketService {
 
   private getSocketUrl(): string {
     const apiBase = environment.apiUrl.replace(/\/api\/?$/, '');
+    if (!apiBase || apiBase.startsWith('/')) {
+      const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+      return `${protocol}//${window.location.host}/ws`;
+    }
     return apiBase.replace(/^http/, 'ws');
   }
 

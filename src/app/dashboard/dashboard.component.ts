@@ -26,6 +26,7 @@ import { ReportService } from '../report/report.service';
 import { StationConfigs, StationconfigService } from '../home/homeService/stationconfig.service';
 import { response } from 'express';
 import { fromLonLat } from 'ol/proj';
+import { environment } from '../../environments/environment';
 
 interface binData {
   value: number;
@@ -234,7 +235,7 @@ export class DashboardComponent implements OnInit, OnDestroy {
   toDate!: string;
   ngOnInit(): void {
     this.map.destroyMap();
-    this.http.get('http://20.21.115.27:3000/api/getBin').subscribe(
+    this.http.get(`${environment.apiUrl}/getBin`).subscribe(
       (response: any) => {
         //console.log("binsss", response)
         this.Bins = response
@@ -316,7 +317,7 @@ export class DashboardComponent implements OnInit, OnDestroy {
 
 
   fetchSensorCofig() {
-    this.http.get('http://20.21.115.27:3000/api/getSensorConfig').subscribe(
+    this.http.get(`${environment.apiUrl}/getSensorConfig`).subscribe(
       (response: any) => {
         this.sensorConfig = response;
 
@@ -432,7 +433,7 @@ export class DashboardComponent implements OnInit, OnDestroy {
 
   fetchSensors() {
     const params = new HttpParams().set('fromDate', this.fromDate).set('toDate', this.toDate).set('stationId', this.layout.selectedStationId);
-    this.http.get('http://20.21.115.27:3000/api/getSensorDataByStationAndDate', { params }).subscribe(
+    this.http.get(`${environment.apiUrl}/getSensorDataByStationAndDate`, { params }).subscribe(
       (response: any) => {
         const currentLive = this.BuoyData && this.BuoyData.length > 0 ? this.BuoyData[0] : null;
         this.BuoyData = Array.isArray(response) ? response : [];

@@ -4,6 +4,7 @@ import { Observable, tap } from 'rxjs';
 import { User } from '../models/user.model';
 import { CurrentUser } from '../user-model/user-model.module';
 import { Router } from '@angular/router';
+import { environment } from '../../environments/environment';
  
 @Injectable({
   providedIn: 'root'
@@ -13,7 +14,7 @@ export class AuthService {
  
   CurrentUser!: CurrentUser;
  
-  private apiUrl = 'http://20.21.115.27:3000/api/users/';
+  private apiUrl = `${environment.apiUrl}/users/`;
  
   constructor(private http:HttpClient, private router:Router) { }
   // constructor(private http:HttpClient ) {}
