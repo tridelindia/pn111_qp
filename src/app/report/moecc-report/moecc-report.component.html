@@ -1,4 +1,4 @@
-`
+
 <div class="report-container">
   <!-- <div class="topcontent">
         <h1>{{ selectedBuoysLabel || 'No stations selected' }}</h1>
@@ -133,6 +133,7 @@
               />
 
               <p-dropdown
+                *ngIf="canExportReport()"
                 class="export"
                 [options]="exportOptions"
                 [(ngModel)]="selectedExportOption"
@@ -287,6 +288,7 @@
             (onChange)="onHourIntervalChange()"
           ></p-dropdown>
           <p-button
+            *ngIf="canExportReport()"
             label="Download PDF"
             (onClick)="downloadMoecc()"
             severity="danger"
@@ -499,6 +501,7 @@
         </div>
         <div>
           <p-button
+            *ngIf="canExportReport()"
             label="Download PDF"
             (onClick)="downloadStationReportPDF()"
             severity="danger"
@@ -574,7 +577,7 @@
     </div>
   </p-dialog>
 
-  <div class="quickviewContainer">
+  <div class="quickviewContainer" *ngIf="canExportReport()">
     <div class="exportview">
       <h3>Daily</h3>
       <div class="exportviewico"><i class="fas fa-calendar-check"></i></div>

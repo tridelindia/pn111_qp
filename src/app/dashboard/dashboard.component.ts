@@ -171,9 +171,31 @@ export class DashboardComponent implements OnInit, OnDestroy {
   warning: number = 0;
   danger: number = 0;
   buoyLocation: [number, number] = [0, 0];
+  stationCenterLocation: [number, number] | null = null;
   db_img: string = 'assets/avatars/live4.jpeg';
   ststionID!: string;
   StationName!: string;
+  private getStationCoordinates(station: StationConfigs): [number, number] | null {
+    if (!station) return null;
+    if (station.geo_format === 'DMS') {
+      const { lat_deg, lat_min, lat_sec, lon_deg, lon_min, lon_sec } = station;
+      if (
+        [lat_deg, lat_min, lat_sec, lon_deg, lon_min, lon_sec].some(
+          (v) => v === undefined || v === null || isNaN(Number(v))
+        )
+      ) {
+        return null;
+      }
+      const lat = Number(lat_deg) + Number(lat_min) / 60 + Number(lat_sec) / 3600;
+      const lon = Number(lon_deg) + Number(lon_min) / 60 + Number(lon_sec) / 3600;
+      return [lat, lon];
+    }
+    const lat = Number(station.lat_dd);
+    const lon = Number(station.lon_dd);
+    if (isNaN(lat) || isNaN(lon)) return null;
+    return [lat, lon];
+  }
+
   toggleMapon() {
     this.map.destroyMap();
     this.stationConfiglist = []
@@ -182,6 +204,9 @@ export class DashboardComponent implements OnInit, OnDestroy {
         this.stationConfiglist = response;
         const selectedStation = this.stationConfiglist.filter(item => item.station_id === this.layout.selectedStationId);
         //console.log(selectedStation);
+        if (selectedStation && selectedStation.length > 0) {
+          this.stationCenterLocation = this.getStationCoordinates(selectedStation[0]);
+        }
         this.warning = parseFloat(selectedStation[0].warning);
         this.danger = parseFloat(selectedStation[0].danger);
         if (this.warning !== 0 && this.danger !== 0) {
@@ -270,6 +295,7 @@ export class DashboardComponent implements OnInit, OnDestroy {
         this.stationConfiglist = response;
         const selectedStation = this.stationConfiglist.filter(item => item.station_id === this.layout.selectedStationId);
         if (selectedStation && selectedStation.length > 0) {
+          this.stationCenterLocation = this.getStationCoordinates(selectedStation[0]);
           this.warning = parseFloat(selectedStation[0].warning) || 0;
           this.danger = parseFloat(selectedStation[0].danger) || 0;
           if (this.warning !== 0 && this.danger !== 0) {
@@ -577,7 +603,9 @@ export class DashboardComponent implements OnInit, OnDestroy {
       mapContainer!,
       this.buoyLocation[0],
       this.buoyLocation[1],
-      this.warning, this.danger, 'http://mt{0-3}.google.com/vt/lyrs=m&x={x}&y={y}&z={z}', this.StationName
+      this.warning, this.danger, 'http://mt{0-3}.google.com/vt/lyrs=m&x={x}&y={y}&z={z}', this.StationName,
+      this.stationCenterLocation?.[0],
+      this.stationCenterLocation?.[1]
     )
   }
   measureMode: boolean = false;
@@ -688,5 +716,32 @@ export class DashboardComponent implements OnInit, OnDestroy {
     } else {
       return 'NNW'; // North-Northwest
     }
+  }
+
+  formatValue(val: any, unit: string = '', decimals?: number): string {
+    if (val === null || val === undefined || val === '') {
+      return 'NA';
+    }
+    let display = `${val}`;
+    if (decimals !== undefined) {
+      const num = Number(val);
+      if (isNaN(num)) {
+        return 'NA';
+      }
+      display = num.toFixed(decimals);
+    }
+    return unit ? `${display} ${unit}` : display;
+  }
+
+  formatDirection(val: any, dirText: string = ''): string {
+    if (val === null || val === undefined || val === '') {
+      return 'NA';
+    }
+    const num = Number(val);
+    if (isNaN(num)) {
+      return 'NA';
+    }
+    const rounded = Math.round(num);
+    return dirText ? `${rounded}° ${dirText}` : `${rounded}°`;
   }
 }

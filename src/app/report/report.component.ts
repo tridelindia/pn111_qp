@@ -103,6 +103,22 @@ export class ReportComponent implements OnInit {
   ];
   nameOfStation!: string;
 
+  canExportReport(): boolean {
+    const permissionsStr = localStorage.getItem('permissions');
+    if (!permissionsStr) return false;
+
+    try {
+      const permissions = JSON.parse(permissionsStr);
+      const reportPermissions: string[] = permissions['Reports'] || [];
+      return (
+        reportPermissions.includes('write') ||
+        reportPermissions.includes('execute')
+      );
+    } catch (e) {
+      return false;
+    }
+  }
+
   constructor(
     private reportService: ReportService,
     private stationConfig: StationconfigService,

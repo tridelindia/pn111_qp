@@ -55,6 +55,7 @@ export class AuthService {
     localStorage.removeItem('username');
     localStorage.removeItem('currentUser');
     localStorage.removeItem('permissions');
+    localStorage.removeItem('activePageIndex');
     this.CurrentUser = null!;
     this.router.navigate(['/login']);
   }

@@ -31,10 +31,23 @@ constructor(private lay:LayoutComponent, private data:GlobalDataService, private
   }
   permissions: { [key: string]: string[] } = {};
   
+  private readonly pagePermissionMap: { index: number; key: string }[] = [
+    { index: 0, key: 'Home' },
+    { index: 1, key: 'Dashboard' },
+    { index: 2, key: 'Analysis' },
+    { index: 3, key: 'Reports' },
+    { index: 4, key: 'User Management' },
+    { index: 5, key: 'Settings' },
+    { index: 7, key: 'Sensor Health' },
+    { index: 8, key: 'Notification' },
+  ];
+
+  private hasPageAccess(key: string): boolean {
+    const perms = this.permissions[key];
+    return Array.isArray(perms) && ['read', 'write', 'execute'].some((p) => perms.includes(p));
+  }
+
   ngOnInit(): void {
-      const savedIndex = localStorage.getItem('activePageIndex');
-      const initialIndex = savedIndex !== null ? parseInt(savedIndex, 10) : 0;
-      this.selectOption(initialIndex);
       const permString = localStorage.getItem('permissions');
       let parsedPermissions: any;
     
@@ -52,6 +65,18 @@ constructor(private lay:LayoutComponent, private data:GlobalDataService, private
     
       this.permissions = parsedPermissions;
       console.log('Final permissions:', this.permissions);
+
+      const savedIndex = localStorage.getItem('activePageIndex');
+      const parsedSaved = savedIndex !== null ? parseInt(savedIndex, 10) : NaN;
+      const savedEntry = this.pagePermissionMap.find((p) => p.index === parsedSaved);
+
+      const defaultEntry = this.pagePermissionMap.find((p) => this.hasPageAccess(p.key));
+      const initialIndex =
+        savedEntry && this.hasPageAccess(savedEntry.key)
+          ? savedEntry.index
+          : (defaultEntry ? defaultEntry.index : 0);
+
+      this.selectOption(initialIndex);
   }
   logout() {
       this.auth.logout();

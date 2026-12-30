@@ -81,7 +81,7 @@
                                 display="chip" [maxSelectedLabels]="3" showHeader="true" 
                                 selectedItemsLabel="{0} Stations selected" [filter]="true" /> -->
 
-                                <p-dropdown class="export" [options]="exportOptions" [(ngModel)]="selectedExportOption"
+                                <p-dropdown *ngIf="canExportReport()" class="export" [options]="exportOptions" [(ngModel)]="selectedExportOption"
                                     placeholder="Export" (onChange)="onExportOptionSelect($event, dt)">
                                 </p-dropdown>
 
@@ -155,7 +155,7 @@
             </p-table>
         </div>
 
-        <div class="quickviewContainer">
+        <div class="quickviewContainer" *ngIf="canExportReport()">
             <div class="exportview">
                 <h3>Daily</h3>
                 <div class="exportviewico"><i class="fas fa-calendar-check"></i></div>

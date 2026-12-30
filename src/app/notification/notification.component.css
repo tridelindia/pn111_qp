@@ -1681,3 +1681,15 @@ background-color: #f1f5f9 !important;
   color: white;
   border-color: #3154a5;
 }
+
+.search-container {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: 12px;
+}
+
+.search-container .p-input-icon-left,
+.search-container input {
+  width: 260px;
+  max-width: 100%;
+}

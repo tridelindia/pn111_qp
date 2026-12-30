@@ -571,6 +571,82 @@ export class NotificationComponent implements OnInit {
       selectedParameters;
   }
 
+  areAllParametersSelected(): boolean {
+    if (!this.selectedStations || this.selectedStations.length === 0) {
+      return false;
+    }
+
+    let hasAnyParam = false;
+    for (const station of this.selectedStations) {
+      for (const group of station.sensor_groups || []) {
+        for (const param of group.parameters || []) {
+          hasAnyParam = true;
+          if (!this.isParameterSelected(station.station_id, param.param_name)) {
+            return false;
+          }
+        }
+      }
+    }
+
+    return hasAnyParam;
+  }
+
+  toggleAllParameters(checked: boolean) {
+    if (!this.newNotification.station_parameter_access) {
+      this.newNotification.station_parameter_access = {};
+    }
+
+    for (const station of this.selectedStations) {
+      if (checked) {
+        const allParams = new Set<string>();
+        for (const group of station.sensor_groups || []) {
+          for (const param of group.parameters || []) {
+            allParams.add(param.param_name);
+          }
+        }
+        this.newNotification.station_parameter_access[station.station_id] =
+          Array.from(allParams);
+      } else {
+        this.newNotification.station_parameter_access[station.station_id] = [];
+      }
+    }
+  }
+
+  areAllSensorParametersSelected(
+    stationId: string,
+    parameters: { param_name: string }[]
+  ): boolean {
+    if (!parameters || parameters.length === 0) {
+      return false;
+    }
+    return parameters.every((param) =>
+      this.isParameterSelected(stationId, param.param_name)
+    );
+  }
+
+  toggleSensorParameters(
+    stationId: string,
+    parameters: { param_name: string }[],
+    checked: boolean
+  ) {
+    if (!this.newNotification.station_parameter_access) {
+      this.newNotification.station_parameter_access = {};
+    }
+
+    const current =
+      this.newNotification.station_parameter_access[stationId] || [];
+    const sensorParamNames = (parameters || []).map((p) => p.param_name);
+
+    if (checked) {
+      const merged = new Set([...current, ...sensorParamNames]);
+      this.newNotification.station_parameter_access[stationId] =
+        Array.from(merged);
+    } else {
+      this.newNotification.station_parameter_access[stationId] =
+        current.filter((p) => !sensorParamNames.includes(p));
+    }
+  }
+
 
   getParameterNames(
     notification: Notification,
@@ -584,8 +660,29 @@ export class NotificationComponent implements OnInit {
 
     this.selectedNotification = { ...notification };
 
+    const rawPhone = String(notification.user_phone_number || '').trim();
+    let extractedCountryCode = notification.country_code || '';
+    let localPhoneNumber = rawPhone;
+
+    if (!extractedCountryCode && rawPhone) {
+      const sortedCodes = [...this.countryCodes].sort(
+        (a, b) => b.code.length - a.code.length
+      );
+      const matched = sortedCodes.find((c) => rawPhone.startsWith(c.code));
+      if (matched) {
+        extractedCountryCode = matched.code;
+        localPhoneNumber = rawPhone.slice(matched.code.length);
+      } else {
+        extractedCountryCode = '+974';
+      }
+    } else if (extractedCountryCode && rawPhone.startsWith(extractedCountryCode)) {
+      localPhoneNumber = rawPhone.slice(extractedCountryCode.length);
+    }
+
     this.newNotification = {
       ...notification,
+      country_code: extractedCountryCode || '+974',
+      user_phone_number: localPhoneNumber,
 
       station_id: Array.isArray(notification.station_id)
         ? [...notification.station_id]
