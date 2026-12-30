@@ -22,6 +22,7 @@ import { DropdownModule } from 'primeng/dropdown';
 import { SensorModel } from '../models/station.model';
 import { ToggleButton } from 'primeng/togglebutton';
 import { MoeccReportComponent } from './moecc-report/moecc-report.component';
+import { AuthService } from '../services/auth.service';
 
 interface Column {
   field: string;
@@ -104,25 +105,17 @@ export class ReportComponent implements OnInit {
   nameOfStation!: string;
 
   canExportReport(): boolean {
-    const permissionsStr = localStorage.getItem('permissions');
-    if (!permissionsStr) return false;
-
-    try {
-      const permissions = JSON.parse(permissionsStr);
-      const reportPermissions: string[] = permissions['Reports'] || [];
-      return (
-        reportPermissions.includes('write') ||
-        reportPermissions.includes('execute')
-      );
-    } catch (e) {
-      return false;
-    }
+    return (
+      this.authService.hasPermission('Reports', 'write') ||
+      this.authService.hasPermission('Reports', 'execute')
+    );
   }
 
   constructor(
     private reportService: ReportService,
     private stationConfig: StationconfigService,
-    private paramUnitsService: StationconfigService
+    private paramUnitsService: StationconfigService,
+    private authService: AuthService
   ) { }
   @ViewChild('dt') dt: any;
 

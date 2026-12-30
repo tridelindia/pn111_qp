@@ -42,9 +42,10 @@ export class SidebarComponent implements OnInit {
     { index: 8, key: 'Notification' },
   ];
 
-  private hasPageAccess(key: string): boolean {
-    const perms = this.permissions[key];
-    return Array.isArray(perms) && ['read', 'write', 'execute'].some((p) => perms.includes(p));
+  hasPageAccess(key: string): boolean {
+    return ['read', 'write', 'execute'].some((action) =>
+      this.auth.hasPermission(key, action)
+    );
   }
 
   ngOnInit(): void {

@@ -65,7 +65,7 @@ export const routes: Routes = [
                 path:'analytics',
                 component:AnalyticsComponent,
                 canActivate: [permissionGuard],
-                data: { permission: 'Analytics', action: 'read'}
+                data: { permission: 'Analysis', action: 'read'}
             },
             {
                 path:'users',
