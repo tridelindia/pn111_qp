@@ -78,7 +78,7 @@ export class AuthService {
           }
           this.router.navigate(['/login']);
         } else if (type === 'LOGIN' && !this.isAuthenticated()) {
-          this.refreshAccessToken().subscribe({ error: () => {} });
+          this.refreshAccessToken().subscribe({ error: () => { } });
         }
       };
     } catch {
@@ -206,7 +206,7 @@ export class AuthService {
     if (now + refreshDelay < this.sessionExpiresAt - 5_000) {
       this.refreshTimerId = setTimeout(() => {
         if (this.isAuthenticated()) {
-          this.refreshAccessToken().subscribe({ error: () => {} });
+          this.refreshAccessToken().subscribe({ error: () => { } });
         }
       }, refreshDelay);
     }

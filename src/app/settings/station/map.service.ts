@@ -72,11 +72,17 @@ export class MapService {
     warning: number,
     danger: number,
     mapUrl: string,
-    name: string
+    name: string,
+    circleLat?: number,
+    circleLon?: number
   ): void {
     this.destroyMap();
 
     const center = fromLonLat([longitude, latitude]) as [number, number];
+    const circleCenter =
+      circleLat != null && circleLon != null && !isNaN(circleLat) && !isNaN(circleLon)
+        ? (fromLonLat([circleLon, circleLat]) as [number, number])
+        : center;
 
     this.map = new Map({
       target: target,
@@ -86,7 +92,7 @@ export class MapService {
         }),
       ],
       view: new View({
-        center: center,
+        center: circleCenter,
         zoom: mapUrl === '../../../../assets/western/{z}/{x}/{y}.png' ? 10 : 14,
         maxZoom: mapUrl === '../../../../assets/western/{z}/{x}/{y}.png' ? 18 : undefined,
         minZoom: mapUrl === '../../../../assets/western/{z}/{x}/{y}.png' ? 8 : undefined,
@@ -105,13 +111,13 @@ export class MapService {
       }),
     }));
 
-    const circleFeature = new Feature({ geometry: new Circle(center, warning) });
+    const circleFeature = new Feature({ geometry: new Circle(circleCenter, warning) });
     circleFeature.setStyle(new Style({
       stroke: new Stroke({ color: 'yellow', width: 2 }),
       fill: new Fill({ color: 'rgba(0, 0, 255, 0.1)' }),
     }));
 
-    const circleFeature2 = new Feature({ geometry: new Circle(center, danger) });
+    const circleFeature2 = new Feature({ geometry: new Circle(circleCenter, danger) });
     circleFeature2.setStyle(new Style({
       stroke: new Stroke({ color: 'red', width: 2 }),
       fill: new Fill({ color: 'rgba(0, 0, 255, 0.1)' }),

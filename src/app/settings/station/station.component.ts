@@ -248,6 +248,7 @@ index!:number;
     this.isAdd = false;
     this.isInfo = false;
     this.selectedstation = data;
+    this.mainToggle = data.geo_format === 'DMS';
     this.selectedStatus = data.buoy_status;
     this.index=index;
     console.log(this.selectedstation);

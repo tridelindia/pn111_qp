@@ -132,6 +132,8 @@ export class UsersComponent {
       this.isEditingAdmin = user.is_admin ?? false;
  
       this.currentUser = { ...user, password: '', confirmPassword: '' };
+      this.selectedRole = user.role || '';
+      this.selectedDesignation = user.designation || '';
       this.setActiveTab('addEditUser');
     }
   }

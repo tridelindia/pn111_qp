@@ -239,17 +239,6 @@ export class HomeComponent implements OnInit {
 
         this.livelocationbuoys[index] = cord;
 
-        const markerImg = this.imageMarkers[index] || '../../assets/home/buoy.png';
-        if (this.mapService.map) {
-          this.map = this.mapService.map;
-          this.mapService.updateMarker(
-            configBuoy.station_id,
-            cord,
-            markerImg,
-            configBuoy.station_name
-          );
-        }
-
         const result = this.haversineDistanceAndDirection(
           [configBuoy.lon_dd, configBuoy.lat_dd],
           [Number(liveMatch.lon), Number(liveMatch.lat)]
@@ -279,6 +268,26 @@ export class HomeComponent implements OnInit {
           driftStatus = `Across the\ndanger range`;
           driftClass = 'text-danger';
           driftType = 'danger';
+        }
+
+        const markerImg =
+          configBuoy.status !== 'active'
+            ? '../../assets/home/buoy_offline.png'
+            : driftType === 'danger'
+              ? '../../assets/home/buoy_danger.png'
+              : driftType === 'warning'
+                ? '../../assets/home/buoy_warning.png'
+                : '../../assets/home/buoy.png';
+
+        this.imageMarkers[index] = markerImg;
+        if (this.mapService.map) {
+          this.map = this.mapService.map;
+          this.mapService.updateMarker(
+            configBuoy.station_id,
+            cord,
+            markerImg,
+            configBuoy.station_name
+          );
         }
 
         const driftAction = driftType === 'within' ? 'Drifting' : 'Drifted';

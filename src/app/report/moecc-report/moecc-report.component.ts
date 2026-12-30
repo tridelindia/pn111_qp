@@ -116,6 +116,22 @@ export class MoeccReportComponent implements OnInit {
   ];
   nameOfStation!: string;
 
+  canExportReport(): boolean {
+    const permissionsStr = localStorage.getItem('permissions');
+    if (!permissionsStr) return false;
+
+    try {
+      const permissions = JSON.parse(permissionsStr);
+      const reportPermissions: string[] = permissions['Reports'] || [];
+      return (
+        reportPermissions.includes('write') ||
+        reportPermissions.includes('execute')
+      );
+    } catch (e) {
+      return false;
+    }
+  }
+
   // MOECC modal state and data
   moeccVisible: boolean = false;
   moeccRows: any[] = [];
@@ -381,17 +397,7 @@ export class MoeccReportComponent implements OnInit {
     console.log('Data fetching for table');
     console.log('selectedBuoy', this.selectedBuoy);
     console.log('Dd', this.selectedBuoy.sensors);
-    const sensors = this.selectedBuoy.sensors as string[] | string;
-
-    const hasMeteorology = Array.isArray(sensors)
-      ? sensors
-        .map((s) => (s || '').trim().toLowerCase())
-        .includes('meteorology')
-      : typeof sensors === 'string' &&
-      sensors
-        .split(',')
-        .map((s) => (s || '').trim().toLowerCase())
-        .includes('meteorology');
+    const hasMeteorology = this.hasMeteorologySensor();
 
     console.log('t', hasMeteorology);
 
@@ -415,6 +421,29 @@ export class MoeccReportComponent implements OnInit {
     if (this.stationReportVisible) {
       this.buildStationReport();
     }
+  }
+
+  private hasMeteorologySensor(): boolean {
+    const stations =
+      this.selectedBuoys && this.selectedBuoys.length > 0
+        ? this.selectedBuoys
+        : this.selectedBuoy
+          ? [this.selectedBuoy]
+          : [];
+
+    return stations.some((station) => {
+      const sensors = station?.sensors as string[] | string | undefined;
+      if (!sensors) return false;
+      return Array.isArray(sensors)
+        ? sensors
+            .map((s) => (s || '').trim().toLowerCase())
+            .includes('meteorology')
+        : typeof sensors === 'string' &&
+            sensors
+              .split(',')
+              .map((s) => (s || '').trim().toLowerCase())
+              .includes('meteorology');
+    });
   }
 
   private updateSelectedBuoysLabel(): void {
@@ -588,17 +617,8 @@ export class MoeccReportComponent implements OnInit {
         })),
       ];
 
-      // Check if selected station has meteorology
-      const sensors = this.selectedBuoy?.sensors as string[] | string;
-      const hasMeteorology = Array.isArray(sensors)
-        ? sensors
-          .map((s) => (s || '').trim().toLowerCase())
-          .includes('meteorology')
-        : typeof sensors === 'string' &&
-        sensors
-          .split(',')
-          .map((s) => (s || '').trim().toLowerCase())
-          .includes('meteorology');
+      // Check if any selected station has meteorology
+      const hasMeteorology = this.hasMeteorologySensor();
 
       // If yes, prepend meteorology columns
       if (hasMeteorology) {

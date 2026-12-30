@@ -443,7 +443,7 @@
 
 }
 .toggledms {
-    background-color: var(--background-color)!important; /* Ensure background changes */
+    background: var(--background-color) !important; /* Ensure background changes for both solid and gradient themes */
 }
 @keyframes togglebc {
     0%{
