@@ -57,6 +57,7 @@ export class TopBarComponent implements OnInit{
 
     onToggleChange(){
         this.isUtc = !this.isUtc;
+        localStorage.setItem('isUtc', String(this.isUtc));
         this.updateTime();
     }
 
@@ -113,6 +114,10 @@ export class TopBarComponent implements OnInit{
                 this.currentUser = user;
             }
         });
+        const savedIsUtc = localStorage.getItem('isUtc');
+        if (savedIsUtc !== null) {
+            this.isUtc = savedIsUtc === 'true';
+        }
         this.updateTime();
         this.timerId = setInterval(() => {
             this.updateTime();

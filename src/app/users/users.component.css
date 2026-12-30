@@ -281,7 +281,7 @@ nav button.active {
   display: flex;
   justify-content: space-between;
   gap: 10px;
-  overflow: hidden;
+  overflow: visible;
 }
  
 .left-section {
@@ -516,7 +516,7 @@ nav button.active {
   background: white;
   border-radius: 10px;
   box-shadow: 0 8px 16px rgba(0, 0, 0, 0.15);
-  z-index: 10;
+  z-index: 1000;
   animation: fadeInDropdown 0.3s ease-in-out;
 }
  
