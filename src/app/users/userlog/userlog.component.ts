@@ -2,7 +2,6 @@ import { CommonModule } from '@angular/common';
 import { Component } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { LoggingService } from '../service/users/logging.service';
-import { HttpClientModule } from '@angular/common/http';
 import { ProgressSpinnerModule } from 'primeng/progressspinner';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
@@ -32,7 +31,6 @@ interface User {
     imports: [
       CommonModule, 
       FormsModule, 
-      HttpClientModule, 
       ProgressSpinnerModule,
       ButtonModule,
       CardModule,

@@ -44,13 +44,21 @@ services:
       DB_NAME: ${DB_NAME:-db_lusail}
       DB_USER: ${DB_USER:-postgres}
       DB_PASSWORD: ${DB_PASSWORD:-Tridel@qp@2025}
+      JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:-}
+      JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET:-}
+      JWT_ACCESS_TTL_SECONDS: ${JWT_ACCESS_TTL_SECONDS:-900}
+      JWT_REFRESH_TTL_SECONDS: ${JWT_REFRESH_TTL_SECONDS:-43200}
+      COOKIE_SECURE: ${COOKIE_SECURE:-auto}
+      CORS_ORIGINS: ${CORS_ORIGINS:-}
+    volumes:
+      - ./api/logs:/app/logs
     ports:
       - "${BACKEND_PORT:-3000}:3000"
     depends_on:
       database:
         condition: service_healthy
     healthcheck:
-      test: ["CMD-SHELL", "curl -f http://localhost:3000/api/getStationConfig || exit 1"]
+      test: ["CMD-SHELL", "curl -f http://localhost:3000/health || exit 1"]
       interval: 5s
       timeout: 5s
       retries: 15

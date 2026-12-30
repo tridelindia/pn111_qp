@@ -1,4 +1,5 @@
-import { Routes } from '@angular/router';
+import { inject } from '@angular/core';
+import { CanActivateFn, Router, Routes } from '@angular/router';
 import { AuthenticationComponent } from './authentication/authentication.component';
 import { LayoutComponent } from './layout/layout.component';
 import { HomeComponent } from './home/home.component';
@@ -8,7 +9,18 @@ import { AnalyticsComponent } from './analytics/analytics.component';
 import { UsersComponent } from './users/users.component';
 import { SettingsComponent } from './settings/settings.component';
 import { AuthGuard } from './services/auth.guard';
-import { permissionGuard } from './services/auth.guard.spec';
+import { AuthService } from './services/auth.service';
+import { permissionGuard } from './services/permission.guard';
+
+const guestGuard: CanActivateFn = () => {
+  const auth = inject(AuthService);
+  const router = inject(Router);
+  if (auth.isAuthenticated()) {
+    router.navigate(['/base']);
+    return false;
+  }
+  return true;
+};
 
 export const routes: Routes = [
     {
@@ -18,7 +30,8 @@ export const routes: Routes = [
     },
     {
         path: 'login',
-        component: AuthenticationComponent
+        component: AuthenticationComponent,
+        canActivate: [guestGuard]
     },
     {
         path: 'auth',

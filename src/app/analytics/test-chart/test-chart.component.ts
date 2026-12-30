@@ -83,9 +83,10 @@ export class TestChartComponent implements OnInit, OnChanges {
 
     const legendNames = this.names;
 
-    // Resolve thresholds for current parameter from global SensorConfigs
+    // Resolve thresholds and unit for current parameter from global SensorConfigs
     const normalizedParam = (this.params?.param_name || '').toLowerCase();
     const thresholds = this.getThresholdsForParam(normalizedParam);
+    const unit = this.getUnitForParam(this.params?.param_name || '');
 
     keys.forEach((key, index) => {
       const color = this.getColor(index);
@@ -197,6 +198,16 @@ export class TestChartComponent implements OnInit, OnChanges {
       },
       tooltip: {
         trigger: 'axis',
+        formatter: (params: any[]) => {
+          if (!Array.isArray(params) || params.length === 0) return '';
+          const date = params[0].axisValueLabel || params[0].value?.[0] || '';
+          const lines = params.map((p: any) => {
+            const val = Array.isArray(p.value) ? p.value[1] : p.value;
+            const formattedVal = val != null ? `${val}${unit ? ' ' + unit : ''}` : '-';
+            return `${p.marker}${p.seriesName}: ${formattedVal}`;
+          });
+          return `${date}<br/>${lines.join('<br/>')}`;
+        },
       },
       legend: {
         top: 30,
@@ -228,11 +239,34 @@ export class TestChartComponent implements OnInit, OnChanges {
       ],
       yAxis: {
         type: 'value',
+        name: unit ? `${this.params.param_name} (${unit})` : this.params.param_name,
+        nameLocation: 'middle',
+        nameGap: 40,
+        axisLabel: {
+          fontWeight: 'bold',
+          formatter: (value: number) => Number.isFinite(Number(value)) ? String(Math.round(Number(value) * 10) / 10) : value,
+        },
         min: 'dataMin',
         max: 'dataMax',
       },
       series: [...this.series, ...thresholdSeries],
     };
+  }
+
+  getUnitForParam(paramName: string): string {
+    const configs = this.data?.SensorConfigs || [];
+    const lower = paramName.toLowerCase();
+    let matched = [];
+    if (lower.includes('current_speed')) {
+      matched = configs.filter((item) => item.param_name === 'current_speed');
+    } else if (lower.includes('current_direction')) {
+      matched = configs.filter((item) => item.param_name === 'current_direction');
+    } else {
+      matched = configs.filter(
+        (item) => item.param_name?.toLowerCase() === lower
+      );
+    }
+    return matched[0]?.unit || '';
   }
 
   getColor(index: number) {

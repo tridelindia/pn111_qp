@@ -60,10 +60,16 @@ constructor(private data:GlobalDataService){}
       title:{
         text:"Scatter Plot"
       },
+      grid: {
+        left: '5%',
+        right: '3%',
+        containLabel: true
+      },
       tooltip: {
         trigger: 'axis',
         formatter: (params: any) => {
-          return `${params[0].name}<br/>Value: ${params[0].value}`;
+          const val = params[0].value;
+          return `${params[0].name}<br/>${this.scatterAxis[0].name1}: ${val[0]}${this.unitx ? ' ' + this.unitx : ''}<br/>${this.scatterAxis[0].name2}: ${val[1]}${this.unitY ? ' ' + this.unitY : ''}`;
         }
       },
       xAxis: {
@@ -79,7 +85,8 @@ constructor(private data:GlobalDataService){}
         nameLocation:'middle',
         nameGap:30,
          axisLabel:{
-          fontWeight:'bold'
+          fontWeight:'bold',
+          formatter: (value: number) => Number.isFinite(Number(value)) ? String(Math.round(Number(value) * 10) / 10) : value,
         }
       },
       legend: {

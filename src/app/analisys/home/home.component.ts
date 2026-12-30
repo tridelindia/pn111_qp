@@ -3,7 +3,7 @@ import { SingleAxisComponent } from "./single-axis/single-axis.component";
 import { MultiAxisComponent } from "./multi-axis/multi-axis.component";
 import { ScatterAxisComponent } from "./scatter-axis/scatter-axis.component";
 import { RosePlotComponent } from "./rose-plot/rose-plot.component";
-import { HttpClient, HttpClientModule, HttpParams } from '@angular/common/http';
+import { HttpClient, HttpParams } from '@angular/common/http';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Station } from '../model/station.model';
@@ -36,7 +36,7 @@ export interface PolarAxis {
 @Component({
   selector: 'app-homeanalysis',
   standalone:true,
-  imports: [SingleAxisComponent, CommonModule,FormsModule, MultiAxisComponent, ScatterAxisComponent, RosePlotComponent, HttpClientModule],
+  imports: [SingleAxisComponent, CommonModule,FormsModule, MultiAxisComponent, ScatterAxisComponent, RosePlotComponent],
   templateUrl: './home.component.html',
   styleUrl: './home.component.css'
 })

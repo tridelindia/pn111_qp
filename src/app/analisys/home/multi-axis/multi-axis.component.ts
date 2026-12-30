@@ -84,8 +84,8 @@ constructor(private data:GlobalDataService){}
     const val2 = params[1];
     return `
       ${date}<br/>
-      ${val1.seriesName}: ${val1.value[1]}<br/>
-      ${val2.seriesName}: ${val2.value[1]}
+      ${val1.seriesName}: ${val1.value[1]}${this.unitx ? ' ' + this.unitx : ''}<br/>
+      ${val2.seriesName}: ${val2.value[1]}${this.unitY ? ' ' + this.unitY : ''}
     `;
   }
 },
@@ -112,9 +112,9 @@ constructor(private data:GlobalDataService){}
           nameGap: 40,
           position: 'left',
           axisLabel:{
-
-          fontWeight:'bold'
-        },
+            fontWeight:'bold',
+            formatter: (value: number) => Number.isFinite(Number(value)) ? String(Math.round(Number(value) * 10) / 10) : value,
+          },
           axisLine: {
             show: true
           },
@@ -132,9 +132,9 @@ constructor(private data:GlobalDataService){}
           nameGap: 40,
           position: 'right',
           axisLabel:{
-
-          fontWeight:'bold'
-        },
+            fontWeight:'bold',
+            formatter: (value: number) => Number.isFinite(Number(value)) ? String(Math.round(Number(value) * 10) / 10) : value,
+          },
           axisLine: {
             show: true
           },

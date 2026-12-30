@@ -35,23 +35,10 @@ constructor(private lay:LayoutComponent, private data:GlobalDataService, private
       const savedIndex = localStorage.getItem('activePageIndex');
       const initialIndex = savedIndex !== null ? parseInt(savedIndex, 10) : 0;
       this.selectOption(initialIndex);
-      const permString = localStorage.getItem('permissions');
-      let parsedPermissions: any;
-    
-      try {
-        parsedPermissions = JSON.parse(permString || '{}');
-      } catch (err) {
-        console.error('Error parsing permissions from localStorage', err);
-        parsedPermissions = {};
-      }
-    
-      if (typeof parsedPermissions !== 'object' || parsedPermissions === null || Array.isArray(parsedPermissions)) {
-        console.warn('Parsed permissions is not a valid object. Resetting.');
-        parsedPermissions = {};
-      }
-    
-      this.permissions = parsedPermissions;
-      console.log('Final permissions:', this.permissions);
+      this.permissions = this.auth.getPermissions();
+      this.auth.permissions$.subscribe((perms) => {
+        this.permissions = perms && typeof perms === 'object' ? perms : {};
+      });
   }
   logout() {
       this.auth.logout();

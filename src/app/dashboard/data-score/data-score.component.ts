@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { HttpClient, HttpClientModule, HttpParams } from '@angular/common/http';
+import { HttpClient, HttpParams } from '@angular/common/http';
 import { Component, Input } from '@angular/core';
 import { LayoutComponent } from '../../layout/layout.component';
 import { SunShineComponent, SunshineData } from "../sun-shine/sun-shine.component";
@@ -20,7 +20,7 @@ export type DailySunshine = SunshineData;
 
 @Component({
     selector: 'app-data-score',
-    imports: [CommonModule, HttpClientModule, SunShineComponent, ToggleSwitchModule, FormsModule],
+    imports: [CommonModule, SunShineComponent, ToggleSwitchModule, FormsModule],
     standalone:true,
     templateUrl: './data-score.component.html',
     styleUrl: './data-score.component.css'

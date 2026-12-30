@@ -3,6 +3,7 @@ import { BehaviorSubject, Observable, Subject } from 'rxjs';
 import { filter, map } from 'rxjs/operators';
 import { BuoyMeasurement } from '../report/report.service';
 import { environment } from '../../environments/environment';
+import { AuthService } from './auth.service';
 
 export interface LiveSensorPayload {
   type: string;
@@ -13,12 +14,14 @@ export interface LiveSensorPayload {
 }
 
 @Injectable({
-  providedIn: 'root'
+  providedIn: 'root',
 })
 export class WebsocketService {
-  private socket!: WebSocket;
-  private reconnectInterval: number = 3000;
-  private isConnecting: boolean = false;
+  private socket: WebSocket | null = null;
+  private reconnectInterval = 3000;
+  private reconnectTimer: ReturnType<typeof setTimeout> | null = null;
+  private isConnecting = false;
+  private manuallyDisconnected = false;
 
   private liveDataSubject = new BehaviorSubject<LiveSensorPayload | null>(null);
   public liveData$ = this.liveDataSubject.asObservable();
@@ -30,31 +33,53 @@ export class WebsocketService {
   public cameraImage$ = this.cameraImageSubject.asObservable();
 
   public allStations$: Observable<BuoyMeasurement[]> = this.liveData$.pipe(
-    filter((payload): payload is LiveSensorPayload => payload !== null && Array.isArray(payload.data)),
-    map(payload => payload.data)
+    filter(
+      (payload): payload is LiveSensorPayload =>
+        payload !== null && Array.isArray(payload.data)
+    ),
+    map((payload) => payload.data)
   );
 
-  constructor(private ngZone: NgZone) {
-    this.connect();
+  constructor(private ngZone: NgZone, private authService: AuthService) {
+    this.authService.isAuthenticated$.subscribe((isAuth) => {
+      if (isAuth) {
+        this.manuallyDisconnected = false;
+        this.connect();
+      } else {
+        this.disconnect();
+      }
+    });
   }
 
-  private getSocketUrl(): string {
+  private getSocketUrl(): string | null {
+    const token = this.authService.getAccessToken();
+    if (!token) return null;
+
     const apiBase = environment.apiUrl.replace(/\/api\/?$/, '');
+    let baseWsUrl: string;
     if (!apiBase || apiBase.startsWith('/')) {
       const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-      return `${protocol}//${window.location.host}/ws`;
+      baseWsUrl = `${protocol}//${window.location.host}/ws`;
+    } else {
+      baseWsUrl = apiBase.replace(/^http/, 'ws');
     }
-    return apiBase.replace(/^http/, 'ws');
+    return `${baseWsUrl}?token=${encodeURIComponent(token)}`;
   }
 
   public connect(): void {
-    if (this.isConnecting || (this.socket && this.socket.readyState === WebSocket.OPEN)) {
+    if (
+      this.isConnecting ||
+      (this.socket && this.socket.readyState === WebSocket.OPEN) ||
+      !this.authService.isAuthenticated()
+    ) {
       return;
     }
 
-    this.isConnecting = true;
     const url = this.getSocketUrl();
-    console.log('[WebsocketService] Connecting to:', url);
+    if (!url) return;
+
+    this.manuallyDisconnected = false;
+    this.isConnecting = true;
 
     try {
       this.socket = new WebSocket(url);
@@ -62,7 +87,6 @@ export class WebsocketService {
       this.socket.onopen = () => {
         this.isConnecting = false;
         console.log('[WebsocketService] Connected to real-time sensor WebSocket');
-        // Request immediate state
         this.sendMessage({ action: 'GET_LATEST' });
       };
 
@@ -79,7 +103,10 @@ export class WebsocketService {
             this.ngZone.run(() => {
               this.cameraImageSubject.next(payload);
             });
-          } else if (payload.type === 'LIVE_SENSOR_DATA' || (!payload.type && payload.data)) {
+          } else if (
+            payload.type === 'LIVE_SENSOR_DATA' ||
+            (!payload.type && payload.data)
+          ) {
             this.ngZone.run(() => {
               this.liveDataSubject.next(payload);
             });
@@ -89,22 +116,63 @@ export class WebsocketService {
         }
       };
 
-      this.socket.onclose = () => {
+      this.socket.onclose = (event: CloseEvent) => {
         this.isConnecting = false;
-        console.warn(`[WebsocketService] Disconnected. Reconnecting in ${this.reconnectInterval / 1000}s...`);
-        setTimeout(() => this.connect(), this.reconnectInterval);
+        this.socket = null;
+
+        if (this.manuallyDisconnected || !this.authService.isAuthenticated()) {
+          return;
+        }
+
+        if (event.code === 4001) {
+          this.authService.refreshAccessToken().subscribe({
+            next: () => this.scheduleReconnect(500),
+            error: () => {},
+          });
+          return;
+        }
+
+        console.warn(
+          `[WebsocketService] Disconnected. Reconnecting in ${this.reconnectInterval / 1000}s...`
+        );
+        this.scheduleReconnect(this.reconnectInterval);
       };
 
       this.socket.onerror = (err) => {
         this.isConnecting = false;
         console.error('[WebsocketService] WebSocket error:', err);
         try {
-          this.socket.close();
+          this.socket?.close();
         } catch (_) {}
       };
     } catch (e) {
       this.isConnecting = false;
-      setTimeout(() => this.connect(), this.reconnectInterval);
+      this.scheduleReconnect(this.reconnectInterval);
+    }
+  }
+
+  private scheduleReconnect(delayMs: number): void {
+    if (this.reconnectTimer) {
+      clearTimeout(this.reconnectTimer);
+    }
+    this.reconnectTimer = setTimeout(() => {
+      this.reconnectTimer = null;
+      this.connect();
+    }, delayMs);
+  }
+
+  public disconnect(): void {
+    this.manuallyDisconnected = true;
+    this.isConnecting = false;
+    if (this.reconnectTimer) {
+      clearTimeout(this.reconnectTimer);
+      this.reconnectTimer = null;
+    }
+    if (this.socket) {
+      try {
+        this.socket.close(1000, 'Client logged out');
+      } catch (_) {}
+      this.socket = null;
     }
   }
 
@@ -116,13 +184,15 @@ export class WebsocketService {
 
   public getStationLive$(stationId: string): Observable<BuoyMeasurement | null> {
     return this.liveData$.pipe(
-      map(payload => {
+      map((payload) => {
         if (!payload || !payload.byStation || !stationId) return null;
         const normalized = stationId.trim();
-        return payload.byStation[normalized] ||
-               payload.byStation[normalized.toUpperCase()] ||
-               payload.byStation[normalized.toLowerCase()] ||
-               null;
+        return (
+          payload.byStation[normalized] ||
+          payload.byStation[normalized.toUpperCase()] ||
+          payload.byStation[normalized.toLowerCase()] ||
+          null
+        );
       })
     );
   }

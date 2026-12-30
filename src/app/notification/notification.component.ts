@@ -1,7 +1,8 @@
 import { Component, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { HttpClient, HttpClientModule } from '@angular/common/http';
+import { HttpClient } from '@angular/common/http';
+import { AuthService } from '../services/auth.service';
 import { environment } from '../../environments/environment';
 import { InputTextModule } from 'primeng/inputtext';
 import { InputNumberModule } from 'primeng/inputnumber';
@@ -71,7 +72,6 @@ interface StationWithParameters extends Station {
   imports: [
     CommonModule,
     FormsModule,
-    HttpClientModule,
     InputTextModule,
     InputNumberModule,
     DropdownModule,
@@ -150,7 +150,8 @@ export class NotificationComponent implements OnInit {
   constructor(
     private http: HttpClient,
     private loggingService: LoggingService,
-    private toast: ToastrService
+    private toast: ToastrService,
+    private authService: AuthService
   ) { }
 
   ngOnInit() {
@@ -295,12 +296,11 @@ export class NotificationComponent implements OnInit {
             this.hideAddDialog();
             this.loadNotifications();
             // Add log
-            const currentUserStr = localStorage.getItem('currentUser');
-            if (currentUserStr) {
-              const currentUser = JSON.parse(currentUserStr);
+            const currentUser = this.authService.getCurrentUser();
+            if (currentUser?.id) {
               this.loggingService
                 .addLog(
-                  currentUser.username,
+                  currentUser.username || currentUser.name,
                   `New notification has been added`,
                   currentUser.id,
                   'N001',
@@ -333,12 +333,11 @@ export class NotificationComponent implements OnInit {
             this.successMessage = 'Notification deleted successfully';
             this.loadNotifications();
             // Add log
-            const currentUserStr = localStorage.getItem('currentUser');
-            if (currentUserStr) {
-              const currentUser = JSON.parse(currentUserStr);
+            const currentUser = this.authService.getCurrentUser();
+            if (currentUser?.id) {
               this.loggingService
                 .addLog(
-                  currentUser.username,
+                  currentUser.username || currentUser.name,
                   `Notification has been deleted`,
                   currentUser.id,
                   'N003',
@@ -478,12 +477,11 @@ export class NotificationComponent implements OnInit {
             this.loadNotifications();
           }
           // Add log
-          const currentUserStr = localStorage.getItem('currentUser');
-          if (currentUserStr) {
-            const currentUser = JSON.parse(currentUserStr);
+          const currentUser = this.authService.getCurrentUser();
+          if (currentUser?.id) {
             this.loggingService
               .addLog(
-                currentUser.username,
+                currentUser.username || currentUser.name,
                 `Notification status has been updated`,
                 currentUser.id,
                 'N004',
@@ -703,12 +701,11 @@ export class NotificationComponent implements OnInit {
             this.loadNotifications();
           }
           // Add log
-          const currentUserStr = localStorage.getItem('currentUser');
-          if (currentUserStr) {
-            const currentUser = JSON.parse(currentUserStr);
+          const currentUser = this.authService.getCurrentUser();
+          if (currentUser?.id) {
             this.loggingService
               .addLog(
-                currentUser.username,
+                currentUser.username || currentUser.name,
                 `Notification data has been updated`,
                 currentUser.id,
                 'N002',
@@ -729,19 +726,7 @@ export class NotificationComponent implements OnInit {
   }
 
   hasNotificationPermission(permission: string): boolean {
-    const permissionsStr = localStorage.getItem('permissions');
-    if (!permissionsStr) return false;
-
-    try {
-      const permissions = JSON.parse(permissionsStr);
-      const notificationPermissions = permissions['Notification'];
-      return (
-        notificationPermissions && notificationPermissions.includes(permission)
-      );
-    } catch (e) {
-      console.error('Error parsing permissions', e);
-      return false;
-    }
+    return this.authService.hasPermission('Notification', permission);
   }
 
   toggleParameterList(notificationId: number, stationId: string): void {

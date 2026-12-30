@@ -3,7 +3,8 @@ import { RadialGaugeComponent } from '../../widgets/radial-guage/radial-guage.co
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { text } from 'express';
-import { HttpClient, HttpClientModule } from '@angular/common/http';
+import { HttpClient } from '@angular/common/http';
+import { AuthService } from '../../services/auth.service';
 import { MultiSelectModule } from 'primeng/multiselect';
 import { LoggingService } from '../../users/service/users/logging.service';
 import { ToastrModule, ToastrService } from 'ngx-toastr';
@@ -31,7 +32,6 @@ interface Sensors {
     RadialGaugeComponent,
     CommonModule,
     FormsModule,
-    HttpClientModule,
     MultiSelectModule,
     ToastrModule,
   ],
@@ -333,7 +333,8 @@ export class SensorComponent implements OnInit {
   constructor(
     private http: HttpClient,
     private loggingService: LoggingService,
-    private toast: ToastrService
+    private toast: ToastrService,
+    private authService: AuthService
   ) { }
   ngOnInit(): void {
     const stat = this.saveData();
@@ -554,12 +555,11 @@ export class SensorComponent implements OnInit {
           console.log(response);
           this.saveData();
           // Add log
-          const currentUserStr = localStorage.getItem('currentUser');
-          if (currentUserStr) {
-            const currentUser = JSON.parse(currentUserStr);
+          const currentUser = this.authService.getCurrentUser();
+          if (currentUser?.id) {
             this.loggingService
               .addLog(
-                currentUser.username,
+                currentUser.username || currentUser.name,
                 `Sensor has been updated`,
                 currentUser.id,
                 'SE002',

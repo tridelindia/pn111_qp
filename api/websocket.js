@@ -1,6 +1,9 @@
 const WebSocket = require('ws');
+const { URL } = require('url');
 const { pool } = require('./db');
 const { checkAndSendAlerts } = require('./services/sensorNotificationService');
+const { verifyAccessToken } = require('./services/tokenService');
+const { logAppEvent } = require('./services/appLogger');
 const {
   startCameraWatcher,
   getLatestCameraPayload,
@@ -110,6 +113,22 @@ function broadcast(payload) {
   });
 }
 
+function extractWsToken(req) {
+  try {
+    const parsedUrl = new URL(req.url || '/', 'http://localhost');
+    const queryToken = parsedUrl.searchParams.get('token');
+    if (queryToken) return queryToken.trim();
+  } catch {
+    // ignore URL parse errors
+  }
+
+  const authHeader = req.headers?.authorization || '';
+  if (authHeader.startsWith('Bearer ')) {
+    return authHeader.slice(7).trim();
+  }
+  return null;
+}
+
 /**
  * Initialize WebSocket Server attached to HTTP server
  */
@@ -119,7 +138,45 @@ function initWebSocket(server) {
   console.log('[WebSocket] Server initialized on ws://localhost:3000');
 
   wss.on('connection', async (ws, req) => {
-    console.log(`[WebSocket] Client connected from ${req.socket.remoteAddress}. Active clients: ${wss.clients.size}`);
+    const token = extractWsToken(req);
+    if (!token) {
+      logAppEvent({
+        level: 'SECURITY',
+        category: 'WEBSOCKET',
+        action: 'WS_AUTH_FAILED',
+        message: 'WebSocket rejected: missing token',
+        req,
+        status: 4001,
+      });
+      ws.close(4001, 'Unauthorized: authentication token required');
+      return;
+    }
+
+    try {
+      ws.user = verifyAccessToken(token);
+    } catch (err) {
+      logAppEvent({
+        level: 'SECURITY',
+        category: 'WEBSOCKET',
+        action: 'WS_AUTH_FAILED',
+        message: `WebSocket rejected: ${err.message}`,
+        req,
+        status: 4001,
+      });
+      ws.close(4001, 'Unauthorized: invalid or expired token');
+      return;
+    }
+
+    console.log(`[WebSocket] Authenticated client (${ws.user.username}) connected from ${req.socket.remoteAddress}. Active clients: ${wss.clients.size}`);
+    logAppEvent({
+      level: 'INFO',
+      category: 'WEBSOCKET',
+      action: 'WS_CONNECTED',
+      message: 'WebSocket client connected',
+      req,
+      user: { id: ws.user.sub, username: ws.user.username, role: ws.user.role },
+      details: { activeClients: wss.clients.size },
+    });
 
     // Immediately send cached latest data upon connection
     if (latestCache.allStations.length > 0) {
@@ -171,6 +228,15 @@ function initWebSocket(server) {
 
     ws.on('close', () => {
       console.log(`[WebSocket] Client disconnected. Remaining clients: ${wss.clients.size}`);
+      logAppEvent({
+        level: 'INFO',
+        category: 'WEBSOCKET',
+        action: 'WS_DISCONNECTED',
+        message: 'WebSocket client disconnected',
+        req,
+        user: ws.user ? { id: ws.user.sub, username: ws.user.username, role: ws.user.role } : null,
+        details: { remainingClients: wss.clients.size },
+      });
     });
 
     ws.on('error', (err) => {

@@ -1,29 +1,41 @@
+import { HttpClient } from '@angular/common/http';
 import { Injectable, NgZone } from '@angular/core';
 import { BehaviorSubject, Observable } from 'rxjs';
 import { distinctUntilChanged, filter, map } from 'rxjs/operators';
 import { environment } from '../../environments/environment';
+import { AuthService } from './auth.service';
 import { WebsocketService } from './websocket.service';
 
 @Injectable({
-  providedIn: 'root'
+  providedIn: 'root',
 })
 export class CameraSocketService {
-
-  public readonly serverUrl: string = environment.apiUrl.replace(/\/api\/?$/, '');
+  public readonly serverUrl: string = environment.apiUrl.replace(
+    /\/api\/?$/,
+    ''
+  );
   public latestImageData: any = null;
   public latestImageUrl: string = '';
 
   private stationImages: { [station: string]: string } = {};
-  private stationImagesSubject = new BehaviorSubject<{ [station: string]: string }>({});
+  private stationImagesSubject = new BehaviorSubject<{
+    [station: string]: string;
+  }>({});
   public stationImages$ = this.stationImagesSubject.asObservable();
 
   constructor(
     private ngZone: NgZone,
-    private wsService: WebsocketService
+    private wsService: WebsocketService,
+    private http: HttpClient,
+    private authService: AuthService
   ) {
     // Receive all latest station camera images when WebSocket connects
     this.wsService.cameraLatest$.subscribe((payload: any) => {
-      const list = Array.isArray(payload?.data) ? payload.data : (Array.isArray(payload) ? payload : []);
+      const list = Array.isArray(payload?.data)
+        ? payload.data
+        : Array.isArray(payload)
+        ? payload
+        : [];
       if (list.length > 0) {
         this.ngZone.run(() => {
           this.updateStationImagesBatch(list);
@@ -40,8 +52,16 @@ export class CameraSocketService {
       }
     });
 
-    // Fetch latest images immediately on startup as HTTP fallback
-    this.fetchLatestImage();
+    this.authService.isAuthenticated$.subscribe((isAuth) => {
+      if (isAuth) {
+        this.fetchLatestImage();
+      } else {
+        this.stationImages = {};
+        this.latestImageData = null;
+        this.latestImageUrl = '';
+        this.stationImagesSubject.next({});
+      }
+    });
   }
 
   private updateStationImagesBatch(items: any[]): void {
@@ -77,20 +97,20 @@ export class CameraSocketService {
   }
 
   private fetchLatestImage(): void {
-    if (typeof fetch !== 'undefined') {
-      fetch(`${this.serverUrl}/api/camera/latest`)
-        .then(res => res.json())
-        .then(res => {
-          if (res?.data && Array.isArray(res.data) && res.data.length > 0) {
-            this.ngZone.run(() => {
-              this.updateStationImagesBatch(res.data);
-            });
-          }
-        })
-        .catch(err => {
-          console.warn('[CameraSocketService] Error fetching latest image:', err);
-        });
-    }
+    if (!this.authService.isAuthenticated()) return;
+
+    this.http.get<any>(`${this.serverUrl}/api/camera/latest`).subscribe({
+      next: (res) => {
+        if (res?.data && Array.isArray(res.data) && res.data.length > 0) {
+          this.ngZone.run(() => {
+            this.updateStationImagesBatch(res.data);
+          });
+        }
+      },
+      error: (err) => {
+        console.warn('[CameraSocketService] Error fetching latest image:', err);
+      },
+    });
   }
 
   getStationImageUrl(stationId: string): string {
@@ -101,8 +121,8 @@ export class CameraSocketService {
   getStationImage$(stationId: string): Observable<string> {
     const key = (stationId || '').trim().toUpperCase();
     return this.stationImages$.pipe(
-      map(images => images[key] || ''),
-      filter(url => !!url),
+      map((images) => images[key] || ''),
+      filter((url) => !!url),
       distinctUntilChanged()
     );
   }
@@ -136,7 +156,7 @@ export class CameraSocketService {
   }
 
   onNewImage(): Observable<any> {
-    return new Observable(observer => {
+    return new Observable((observer) => {
       if (this.latestImageData) {
         observer.next(this.latestImageData);
       }

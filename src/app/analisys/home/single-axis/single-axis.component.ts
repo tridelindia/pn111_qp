@@ -64,7 +64,7 @@ export class SingleAxisComponent implements OnInit {
       tooltip: {
         trigger: 'axis',
         formatter: (params: any) => {
-          return `${echarts.format.formatTime('dd-MM-yyyy hh:mm:ss', params[0].value[0])}<br/>Value: ${params[0].value[1]}`;
+          return `${echarts.format.formatTime('dd-MM-yyyy hh:mm:ss', params[0].value[0])}<br/>Value: ${params[0].value[1]}${this.unit ? ' ' + this.unit : ''}`;
         }
       },
       xAxis: {
@@ -86,7 +86,8 @@ export class SingleAxisComponent implements OnInit {
         nameLocation: 'middle',
         nameGap: 30,
         axisLabel:{
-        fontWeight: 'bold',
+          fontWeight: 'bold',
+          formatter: (value: number) => Number.isFinite(Number(value)) ? String(Math.round(Number(value) * 10) / 10) : value,
         }
       },
       series: [

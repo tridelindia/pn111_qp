@@ -80,8 +80,8 @@ constructor(private data:GlobalDataService){}
         nameLocation: 'middle',
         nameGap: 30,
         axisLabel:{
-
-          fontWeight:'bold'
+          fontWeight:'bold',
+          formatter: (value: number) => Number.isFinite(Number(value)) ? String(Math.round(Number(value) * 10) / 10) : value,
         }
       },
       series: [

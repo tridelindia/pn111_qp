@@ -1,7 +1,8 @@
 import { Component, OnInit } from '@angular/core';
 import { MapService } from './map.service';
 import { CommonModule } from '@angular/common';
-import { HttpClient, HttpClientModule } from '@angular/common/http';
+import { HttpClient } from '@angular/common/http';
+import { AuthService } from '../../services/auth.service';
 import { FormsModule } from '@angular/forms';
 import { LoggingService } from '../../users/service/users/logging.service';
 import { ButtonModule } from 'primeng/button';
@@ -55,7 +56,7 @@ interface AddBuoyDetails{
 @Component({
     selector: 'app-station',
     standalone:true,
-    imports: [CommonModule, HttpClientModule, FormsModule, ButtonModule, TooltipModule],
+    imports: [CommonModule, FormsModule, ButtonModule, TooltipModule],
     templateUrl: './station.component.html',
     styleUrl: './station.component.css',
     providers: [LoggingService]
@@ -312,7 +313,8 @@ index!:number;
     private http: HttpClient,
     private map:MapService,
     private loggingService: LoggingService,
-    private toast:ToastrService
+    private toast:ToastrService,
+    private authService: AuthService
 
   ){}
   ngOnInit(): void {
@@ -440,11 +442,10 @@ index!:number;
     (response) => {
       this.getStation();
 
-      const currentUserStr = localStorage.getItem('currentUser');
-      if (currentUserStr) {
-        const currentUser = JSON.parse(currentUserStr);
+      const currentUser = this.authService.getCurrentUser();
+      if (currentUser?.id) {
         this.loggingService.addLog(
-          currentUser.username,
+          currentUser.username || currentUser.name,
           `New station has been added`,
           currentUser.id,
           'S001',
@@ -532,11 +533,10 @@ index!:number;
       this.toast.success('Station details updated successfully', 'Success');
       this.getStation();
 
-      const currentUserStr = localStorage.getItem('currentUser');
-      if (currentUserStr) {
-        const currentUser = JSON.parse(currentUserStr);
+      const currentUser = this.authService.getCurrentUser();
+      if (currentUser?.id) {
         this.loggingService.addLog(
-          currentUser.username,
+          currentUser.username || currentUser.name,
           'Station has been updated',
           currentUser.id,
           'S002',

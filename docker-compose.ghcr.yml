@@ -43,9 +43,16 @@ services:
       DB_NAME: ${DB_NAME:-db_terra_qatar}
       DB_USER: ${DB_USER:-postgres}
       DB_PASSWORD: ${DB_PASSWORD:-Tridel@qp@2025}
+      JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:-}
+      JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET:-}
+      JWT_ACCESS_TTL_SECONDS: ${JWT_ACCESS_TTL_SECONDS:-900}
+      JWT_REFRESH_TTL_SECONDS: ${JWT_REFRESH_TTL_SECONDS:-43200}
+      COOKIE_SECURE: ${COOKIE_SECURE:-auto}
+      CORS_ORIGINS: ${CORS_ORIGINS:-}
       CAMERA_IMAGE_ROOT: /home/buoys_data/camera
     volumes:
       - ${CAMERA_IMAGE_ROOT:-/home/buoys_data/camera}:/home/buoys_data/camera:ro
+      - qatar_prod_logs:/app/logs
     ports:
       - "${PROD_BACKEND_PORT:-3000}:${PROD_BACKEND_PORT:-3000}"
     depends_on:
@@ -105,9 +112,16 @@ services:
       DB_NAME: ${DB_NAME:-db_terra_qatar}
       DB_USER: ${DB_USER:-postgres}
       DB_PASSWORD: ${DB_PASSWORD:-Tridel@qp@2025}
+      JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:-}
+      JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET:-}
+      JWT_ACCESS_TTL_SECONDS: ${JWT_ACCESS_TTL_SECONDS:-900}
+      JWT_REFRESH_TTL_SECONDS: ${JWT_REFRESH_TTL_SECONDS:-43200}
+      COOKIE_SECURE: ${COOKIE_SECURE:-auto}
+      CORS_ORIGINS: ${CORS_ORIGINS:-}
       CAMERA_IMAGE_ROOT: /home/buoys_data/camera
     volumes:
       - ${CAMERA_IMAGE_ROOT:-/home/buoys_data/camera}:/home/buoys_data/camera:ro
+      - qatar_staging_logs:/app/logs
     ports:
       - "${STAGING_BACKEND_PORT:-3001}:${STAGING_BACKEND_PORT:-3001}"
     depends_on:
@@ -189,6 +203,8 @@ services:
 
 volumes:
   qatar_db_data:
+  qatar_prod_logs:
+  qatar_staging_logs:
   caddy_data:
   caddy_config:
 

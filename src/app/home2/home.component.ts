@@ -2,7 +2,6 @@ import { Component, HostListener, OnInit } from '@angular/core';
 import { Map } from 'ol';
 import { fromLonLat, toLonLat } from 'ol/proj';
 import { MapService } from './homeService/map.service';
-import { HttpClientModule } from '@angular/common/http';
 import { CommonModule } from '@angular/common';
 import {
   StationConfigs,
@@ -16,7 +15,7 @@ import { ReportService } from '../report/report.service';
 @Component({
     selector: 'app-homezz',
     standalone:true,
-    imports: [HttpClientModule, CommonModule, InfobuoyComponent],
+    imports: [CommonModule, InfobuoyComponent],
     templateUrl: './home.component.html',
     styleUrl: './home.component.css',
     providers: [InfobuoyComponent, StationconfigService, ReportService]

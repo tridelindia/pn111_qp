@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { HttpClient, HttpClientModule, HttpParams } from '@angular/common/http';
+import { HttpClient, HttpParams } from '@angular/common/http';
 import { Component, OnInit } from '@angular/core';
 import { TestChartComponent } from "./test-chart/test-chart.component";
 import { Chart2Component } from "./chart2/chart2.component";
@@ -63,7 +63,7 @@ export interface PolarAxis {
 @Component({
   selector: 'app-analytics',
   standalone: true,
-  imports: [CommonModule, HttpClientModule, DatePickerModule, ToastModule, FormsModule, ScrollingModule, TestChartComponent, Chart2Component, WindChartComponent, ScatterComponent, MultiSelectModule, FormsModule, MultiAxisComponent, SingleAxisComponent, ScatterAxisComponent, RosePlotComponent, FormsModule, DropdownModule, DirectionChartComponent],
+  imports: [CommonModule, DatePickerModule, ToastModule, FormsModule, ScrollingModule, TestChartComponent, Chart2Component, WindChartComponent, ScatterComponent, MultiSelectModule, FormsModule, MultiAxisComponent, SingleAxisComponent, ScatterAxisComponent, RosePlotComponent, FormsModule, DropdownModule, DirectionChartComponent],
   templateUrl: './analytics.component.html',
   styleUrl: './analytics.component.css'
 })
@@ -129,6 +129,11 @@ export class AnalyticsComponent implements OnInit {
   selectedMultix1Display: string = '';
   selectedMultix2Display: string = '';
 
+  filteredMultix1Params: any[] = [];
+  filteredMultix2Params: any[] = [];
+  filteredScatterXParams: any[] = [];
+  filteredScatterYParams: any[] = [];
+
   // Actual values to query BuoyData (like "current_speed_bin_1")
   selectedMultix1Actual: string = '';
   selectedMultix2Actual: string = '';
@@ -143,10 +148,10 @@ export class AnalyticsComponent implements OnInit {
   temp_multiy2!: string;
 
   plotOptions = [
-  { label: 'Line', value: 'line' },
-  { label: 'Bar', value: 'bar' }, // optional
-  { label: 'Bubble', value: 'scatter' }
-];
+    { label: 'Line', value: 'line' },
+    { label: 'Bar', value: 'bar' }, // optional
+    { label: 'Bubble', value: 'scatter' }
+  ];
 
   get y1Model() {
     return this.isMultiy1_current ? this.temp_multiy1 : this.selectedMultix1;
@@ -294,10 +299,10 @@ export class AnalyticsComponent implements OnInit {
 
 
   isMultiCurrent: boolean = false
-  changetiMultiStationView(val:string) {
+  changetiMultiStationView(val: string) {
     this.isLoad = true;
     if (this.selectedMultiStationParam.includes('current')) {
-      if(val==='init'){
+      if (val === 'init') {
         this.selectedBin = this.Bins[0].name;
       }
       this.isMultiCurrent = true;
@@ -340,7 +345,7 @@ export class AnalyticsComponent implements OnInit {
         this.isLoad = false;
         if (this.selectedMultiStationParam.includes('current_speed')) {
           this.selectedMultiStationParam = 'current_speed';
-          
+
         } else if (this.selectedMultiStationParam.includes('current_direction')) {
           this.selectedMultiStationParam = 'current_direction';
         }
@@ -460,12 +465,12 @@ export class AnalyticsComponent implements OnInit {
       console.log("sss", this.stations, this.singleStation, this.selectedStation);
       const selectedStationn = this.stations.filter(item => item.name == this.singleStation);
       const sstat = this.ssstations.filter(item => item.station_name === this.singleStation)
-      if(value ==='single'){
+      if (value === 'single') {
 
         this.isMeteriology = sstat[0].sensors.includes('meteorology');
-      }else{
-        const stat = this.stations.filter(item=> item.name=== this.selectedStation[0]);
-      const ssdgstat = this.ssstations.filter(item => item.station_name === this.selectedStation[0])
+      } else {
+        const stat = this.stations.filter(item => item.name === this.selectedStation[0]);
+        const ssdgstat = this.ssstations.filter(item => item.station_name === this.selectedStation[0])
 
         this.isMeteriology = ssdgstat[0].sensors.includes('meteorology');
       }
@@ -483,13 +488,37 @@ export class AnalyticsComponent implements OnInit {
   }
 
   get selectionMode(): 'single' | 'range' {
-    return this.pickerState === 'date' ? 'range' : 'single';
+    return this.pickerState === 'date' || this.pickerState === 'week' ? 'range' : 'single';
   }
 
-onPickerTap(state: 'date' | 'week' | 'month' | 'year') {
-  this.pickerState = state;
-  this.selectedDate = null!;
-}
+  get dateFormat(): string {
+    if (this.pickerState === 'month') return 'MM yy';
+    if (this.pickerState === 'year') return 'yy';
+    return 'dd-mm-yy';
+  }
+
+  onPickerTap(state: 'date' | 'week' | 'month' | 'year') {
+    this.pickerState = state;
+    this.selectedDate = null!;
+  }
+
+  onDateSelect(value: Date) {
+    if (this.pickerState === 'week' && value instanceof Date) {
+      const start = new Date(value);
+      start.setHours(0, 0, 0, 0);
+
+      const end = new Date(start);
+      end.setDate(start.getDate() + 6);
+      end.setHours(23, 59, 0, 0);
+
+      setTimeout(() => {
+        this.selectedDate = [start, end];
+      });
+
+      this.fromDate = this.formatDateLocal(new Date(start));
+      this.toDate = this.formatDateLocal(new Date(end));
+    }
+  }
 
 
   onDatePicked() {
@@ -506,19 +535,21 @@ onPickerTap(state: 'date' | 'week' | 'month' | 'year') {
       this.toDate = this.formatDateLocal(new Date(endDate));
     }
 
-    else if (this.pickerState === 'week' && this.selectedDate instanceof Date) {
-      const selected = this.selectedDate;
+    else if (this.pickerState === 'week') {
+      const base = Array.isArray(this.selectedDate) ? this.selectedDate[0] : this.selectedDate;
+      if (base instanceof Date) {
+        const start = new Date(base);
+        start.setHours(0, 0, 0, 0);
 
-      const start = new Date(selected);
-      start.setHours(0, 0, 0, 0);
+        const end = Array.isArray(this.selectedDate) && this.selectedDate[1] instanceof Date
+          ? new Date(this.selectedDate[1])
+          : new Date(start.getFullYear(), start.getMonth(), start.getDate() + 6);
+        end.setHours(23, 59, 0, 0);
 
-      const end = new Date(start);
-      end.setDate(start.getDate() + 6);
-      end.setHours(23, 59, 0, 0);
-
-      this.fromDate = this.formatDateLocal(new Date(start));
-      this.toDate = this.formatDateLocal(new Date(end));
-
+        this.selectedDate = [start, end];
+        this.fromDate = this.formatDateLocal(new Date(start));
+        this.toDate = this.formatDateLocal(new Date(end));
+      }
     }
 
     else if (this.pickerState === 'month' && this.selectedDate instanceof Date) {
@@ -625,7 +656,8 @@ onPickerTap(state: 'date' | 'week' | 'month' | 'year') {
     this.fetchSensor()
     this.onAssignDataForPolar()
     if (this.plotType === 'polar') {
-      this.filteredparams = this.filteredparams.filter(item => item.param_name.includes('direction') || item.param_name.includes('speed') || item.param_name.includes('height'))
+      this.filteredparams = this.filteredparams.filter(item => item.param_name.includes('direction') || item.param_name.includes('speed') || item.param_name.includes('height'));
+      this.updateAxisDropdownOptions();
     }
 
   }
@@ -635,7 +667,14 @@ onPickerTap(state: 'date' | 'week' | 'month' | 'year') {
     this.http.get(`${environment.apiUrl}/getBin`).subscribe(
       (response: any) => {
         console.log("binsss", response)
-        this.Bins = response
+        const list = Array.isArray(response) ? response : [];
+        const seen = new Set<string>();
+        this.Bins = list.filter((item: any) => {
+          const key = `${item?.name ?? ''}|${item?.value ?? ''}`;
+          if (seen.has(key)) return false;
+          seen.add(key);
+          return true;
+        });
       }
     )
     this.isMeteriology = this.layout.sensors.includes('meteorology');
@@ -697,20 +736,20 @@ onPickerTap(state: 'date' | 'week' | 'month' | 'year') {
   ) { }
 
 
-onPlotSelect(event: DropdownChangeEvent): void {
-  this.isLoad = true;
-  this.isSingleLoad = true;
-  this.isMultiLoading = true;
- 
-  setTimeout(() => {
-    this.selectedPlot = event.value;
- 
-    this.isLoad = false;
-    this.isSingleLoad = false;
-    this.isMultiLoading = false;
-  }, 100);
-}
- 
+  onPlotSelect(event: DropdownChangeEvent): void {
+    this.isLoad = true;
+    this.isSingleLoad = true;
+    this.isMultiLoading = true;
+
+    setTimeout(() => {
+      this.selectedPlot = event.value;
+
+      this.isLoad = false;
+      this.isSingleLoad = false;
+      this.isMultiLoading = false;
+    }, 100);
+  }
+
 
   singleStationchange() {
     const selectedStationn = this.stations.filter(item => item.name == this.singleStation);
@@ -816,12 +855,22 @@ onPlotSelect(event: DropdownChangeEvent): void {
             }
           )
         }, 100)
-        this.selectedparam = this.filteredparams[0].param_name
-        this.selectedScactterXDisplay = this.filteredparams[1].param_name;
-        this.selectedScatterYDisplay = this.filteredparams[2].param_name;
-        this.selectedMultix1Display = this.filteredparams[1].param_name;
-        this.selectedMultix2Display = this.filteredparams[2].param_name;
-        this.selectedMultiStationParam = this.filteredparams[0].param_name
+        this.selectedparam = this.filteredparams[0]?.param_name ?? '';
+        this.selectedScactterXDisplay = this.filteredparams[0]?.param_name ?? '';
+        this.selectedScatterYDisplay =
+          (this.filteredparams[2] && this.filteredparams[2].param_name !== this.selectedScactterXDisplay
+            ? this.filteredparams[2]
+            : this.filteredparams.find((p) => p.param_name !== this.selectedScactterXDisplay)
+          )?.param_name ?? '';
+        this.selectedMultix1Display =
+          (this.filteredparams[1] || this.filteredparams[0])?.param_name ?? '';
+        this.selectedMultix2Display =
+          (this.filteredparams[2] && this.filteredparams[2].param_name !== this.selectedMultix1Display
+            ? this.filteredparams[2]
+            : this.filteredparams.find((p) => p.param_name !== this.selectedMultix1Display)
+          )?.param_name ?? '';
+        this.selectedMultiStationParam = this.filteredparams[0]?.param_name ?? '';
+        this.updateAxisDropdownOptions();
         this.isSingleLoad = true;
         this.isScatterLoading = true;
         this.isMultiLoading = true;
@@ -1007,14 +1056,14 @@ onPlotSelect(event: DropdownChangeEvent): void {
       this.selectedBin = this.Bins[0].name;
       // this.isSingleLoad = true;
       this.changewithBin()
-    } 
+    }
     // else if (this.selectedparam.includes('heading')) {
     //   this.isSingledirection = true;
     //   setTimeout(() => {
     //     this.assignSingleAxis(this.selectedparam);
     //   }, 100);
     // }
-     else {
+    else {
       this.isCurrent = false;
       this.isSingleLoad = true;
       setTimeout(() => {
@@ -1024,12 +1073,12 @@ onPlotSelect(event: DropdownChangeEvent): void {
   }
 
   onParam(value: string) {
-  // Force re-triggering of changesingle() even if the same value is selected again
-  this.selectedparam = ''; // temporary reset
-  setTimeout(() => {
-    this.selectedparam = value;
-    this.changesingle(); // manually call your function
-  });
+    // Force re-triggering of changesingle() even if the same value is selected again
+    this.selectedparam = ''; // temporary reset
+    setTimeout(() => {
+      this.selectedparam = value;
+      this.changesingle(); // manually call your function
+    });
   }
 
 
@@ -1120,7 +1169,7 @@ onPlotSelect(event: DropdownChangeEvent): void {
     }
     console.log("param", this.selectedparam)
   }
-  changewithBinCompare(val:string) {
+  changewithBinCompare(val: string) {
     if (!this.selectedMultiStationParam) return;
 
     const param = this.selectedMultiStationParam.toLowerCase();
@@ -1150,11 +1199,11 @@ onPlotSelect(event: DropdownChangeEvent): void {
 
     this.selectedMultiStationParam = newParam;
     this.isLoad = true;
-if(val==='html'){
-  setTimeout(() => {
-    this.changetiMultiStationView(''); // re-fetch comparison data
-  }, 100);
-}
+    if (val === 'html') {
+      setTimeout(() => {
+        this.changetiMultiStationView(''); // re-fetch comparison data
+      }, 100);
+    }
   }
 
 
@@ -1166,12 +1215,37 @@ if(val==='html'){
     }, 100);
   }
 
-  getFilteredParamsForMultix2(): any[] {
-    return this.filteredparams?.filter(p => p.param_name !== this.selectedMultix1Display) || [];
+  private normalizeParamName(value: string | null | undefined): string {
+    return String(value ?? '').trim().toLowerCase();
   }
- 
-  changetiMulOne() {
 
+  private filterOutParam(excludedParam: string): any[] {
+    const excluded = this.normalizeParamName(excludedParam);
+    if (!excluded) {
+      return [...(this.filteredparams || [])];
+    }
+    return (this.filteredparams || []).filter(
+      (p) => this.normalizeParamName(p?.param_name) !== excluded
+    );
+  }
+
+  updateAxisDropdownOptions(): void {
+    this.filteredMultix1Params = this.filterOutParam(this.selectedMultix2Display);
+    this.filteredMultix2Params = this.filterOutParam(this.selectedMultix1Display);
+    this.filteredScatterXParams = this.filterOutParam(this.selectedScatterYDisplay);
+    this.filteredScatterYParams = this.filterOutParam(this.selectedScactterXDisplay);
+  }
+
+  getFilteredParamsForMultix1(): any[] {
+    return this.filteredMultix1Params;
+  }
+
+  getFilteredParamsForMultix2(): any[] {
+    return this.filteredMultix2Params;
+  }
+
+  changetiMulOne() {
+    this.updateAxisDropdownOptions();
     this.multiAxis = [];
     this.isMultiLoading = true;
 
@@ -1180,8 +1254,8 @@ if(val==='html'){
 
     const isSpeed = (param: string) => param.includes('current_speed');
     const isDirection = (param: string) => param.includes('current_direction');
-    this.selectedBin_multiy1 = this.Bins[0].name;
-    this.selectedBin_multiy2 = this.Bins[0].name;
+    this.selectedBin_multiy1 = this.Bins?.[0]?.name || '';
+    this.selectedBin_multiy2 = this.Bins?.[0]?.name || '';
     this.isMultiy1_current = isSpeed(y1) || isDirection(y1);
     this.isMultiy2_current = isSpeed(y2) || isDirection(y2);
 
@@ -1265,17 +1339,25 @@ if(val==='html'){
     //   )
 
     // }
-    this.selectedparam = this.filteredparams[0].param_name
+    this.selectedparam = this.filteredparams[0]?.param_name ?? '';
 
+    this.selectedScactterXDisplay = this.filteredparams[0]?.param_name ?? '';
+    this.selectedScatterYDisplay =
+      (this.filteredparams[2] && this.filteredparams[2].param_name !== this.selectedScactterXDisplay
+        ? this.filteredparams[2]
+        : this.filteredparams.find((p) => p.param_name !== this.selectedScactterXDisplay)
+      )?.param_name ?? '';
 
-    this.selectedScactterXDisplay = this.filteredparams[0].param_name;
-    this.selectedScatterYDisplay = this.filteredparams[2].param_name;
+    this.selectedMultix1Display =
+      (this.filteredparams[1] || this.filteredparams[0])?.param_name ?? '';
+    this.selectedMultix2Display =
+      (this.filteredparams[2] && this.filteredparams[2].param_name !== this.selectedMultix1Display
+        ? this.filteredparams[2]
+        : this.filteredparams.find((p) => p.param_name !== this.selectedMultix1Display)
+      )?.param_name ?? '';
 
-
-    this.selectedMultix1Display = this.filteredparams[1].param_name;
-    this.selectedMultix2Display = this.filteredparams[2].param_name;
-
-    this.selectedMultiStationParam = this.filteredparams[0].param_name
+    this.selectedMultiStationParam = this.filteredparams[0]?.param_name ?? '';
+    this.updateAxisDropdownOptions();
     const for_polar = this.filteredparams.filter(item => item.param_name.includes('_speed') && item.param_name.includes('_direction'))
     //console.log("for polar,",this.filteredparams, for_polar)
     ////console.log(this.selectedScactterX, this.selectedScatterY)
@@ -1485,15 +1567,16 @@ if(val==='html'){
 
 
   get filteredXParams(): any[] {
-  return this.filteredparams?.filter(p => p.param_name !== this.selectedScatterYDisplay) || [];
-}
- 
-getFilteredScatterYParams(): any[] {
-  return this.filteredparams?.filter(p => p.param_name !== this.selectedScactterXDisplay) || [];
-}
- 
+    return this.filteredScatterXParams;
+  }
+
+  getFilteredScatterYParams(): any[] {
+    return this.filteredScatterYParams;
+  }
+
 
   onScatterChange() {
+    this.updateAxisDropdownOptions();
     this.scatterAxis = [];
     this.isScatterLoading = true;
 
@@ -1502,8 +1585,8 @@ getFilteredScatterYParams(): any[] {
 
     const x = this.selectedScactterXDisplay || '';
     const y = this.selectedScatterYDisplay || '';
-    this.selectedBinScatterX = this.Bins[0].name;
-    this.selectedBinScatterY = this.Bins[0].name;
+    this.selectedBinScatterX = this.Bins?.[0]?.name || '';
+    this.selectedBinScatterY = this.Bins?.[0]?.name || '';
     console.log(this.selectedBinScatterX, this.selectedBinScatterY);
     this.isScatterXCurrent = isSpeed(x) || isDirection(x);
     this.isScatterYCurrent = isSpeed(y) || isDirection(y);

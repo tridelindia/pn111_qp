@@ -22,15 +22,17 @@
         </div>
 
         <!-- STEP 2: OTP Verification -->
-        <!-- <div *ngIf="step === 2">
+        <div *ngIf="step === 2">
             <h2>OTP Verification</h2>
-            <button class="popup-btn" (click)="sendOTP()" [disabled]="otpSent">Send OTP</button>
-            <div class="input-group" *ngIf="otpSent">
-                <label>Enter OTP</label>
-                <input type="text" [(ngModel)]="enteredOtp" class="modal-input" />
-            </div>
-            <button class="popup-btn" style="align-self:center;" (click)="verifyOTP()">Verify OTP</button>
-        </div> -->
+            <form (submit)="verifyOTP()">
+                <div class="input-group">
+                    <label>Enter OTP</label>
+                    <input type="text" [(ngModel)]="enteredOtp" placeholder="Enter 6-digit OTP"
+                        class="modal-input" [ngModelOptions]="{standalone: true}" />
+                </div>
+                <button type="submit" class="popup-btn" style="align-self:center;">Verify OTP</button>
+            </form>
+        </div>
 
         <!-- STEP 3: Reset Password -->
         <div *ngIf="step === 3">

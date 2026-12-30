@@ -2,7 +2,6 @@ import { Component, HostListener, OnInit } from '@angular/core';
 import { Map } from 'ol';
 import { fromLonLat, toLonLat } from 'ol/proj';
 import { MapService } from './homeService/map.service';
-import { HttpClientModule } from '@angular/common/http';
 import { CommonModule } from '@angular/common';
 import {
   HomeConfig,
@@ -22,10 +21,10 @@ import { WebsocketService } from '../services/websocket.service';
 @Component({
   selector: 'app-home',
   standalone: true,
-  imports: [HttpClientModule, CommonModule, InfobuoyComponent, TooltipModule],
+  imports: [CommonModule, InfobuoyComponent, TooltipModule],
   templateUrl: './home.component.html',
   styleUrl: './home.component.css',
-  providers: [InfobuoyComponent, StationconfigService, ReportService, WebsocketService],
+  providers: [InfobuoyComponent, StationconfigService, ReportService],
 })
 export class HomeComponent implements OnInit {
   selectedMap = 'OpenCycleMap'; // Add this property

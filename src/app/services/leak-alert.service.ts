@@ -3,6 +3,7 @@ import { BehaviorSubject, Observable, Subscription } from 'rxjs';
 import { LeakIntrusionAlert } from '../models/station.model';
 import { ReportService } from '../report/report.service';
 import { StationConfigs, StationconfigService } from '../home/homeService/stationconfig.service';
+import { AuthService } from './auth.service';
 import { WebsocketService } from './websocket.service';
 
 @Injectable({
@@ -19,12 +20,38 @@ export class LeakAlertService {
   constructor(
     private reportService: ReportService,
     private stationConfigService: StationconfigService,
-    private wsService: WebsocketService
+    private wsService: WebsocketService,
+    private authService: AuthService
   ) {
     this.init();
   }
 
   private init(): void {
+    this.authService.isAuthenticated$.subscribe((isAuth) => {
+      if (isAuth) {
+        this.loadInitialData();
+      } else {
+        this.dismissedAlertIds.clear();
+        this.alertsSubject.next([]);
+      }
+    });
+
+    // 3. Real-time WebSocket updates across all pages (Home, Dashboard, Analytics, etc.)
+    this.wsSub = this.wsService.liveData$.subscribe((payload) => {
+      if (!payload || !this.authService.isAuthenticated()) return;
+
+      if (payload.stationsConfig && payload.stationsConfig.length > 0 && this.stationsConfig.length === 0) {
+        this.stationsConfig = payload.stationsConfig;
+        this.updateAlertStationNames();
+      }
+
+      if (payload.data && Array.isArray(payload.data)) {
+        this.processSensorData(payload.data);
+      }
+    });
+  }
+
+  private loadInitialData(): void {
     // 1. Fetch station names mapping
     this.stationConfigService.getStationNames().subscribe({
       next: (configs) => {
@@ -40,20 +67,6 @@ export class LeakAlertService {
         this.processSensorData(data);
       },
       error: (err) => console.error('[LeakAlertService] Error fetching initial sensor data:', err)
-    });
-
-    // 3. Real-time WebSocket updates across all pages (Home, Dashboard, Analytics, etc.)
-    this.wsSub = this.wsService.liveData$.subscribe((payload) => {
-      if (!payload) return;
-
-      if (payload.stationsConfig && payload.stationsConfig.length > 0 && this.stationsConfig.length === 0) {
-        this.stationsConfig = payload.stationsConfig;
-        this.updateAlertStationNames();
-      }
-
-      if (payload.data && Array.isArray(payload.data)) {
-        this.processSensorData(payload.data);
-      }
     });
   }
 

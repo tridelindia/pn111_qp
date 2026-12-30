@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { HttpClient, HttpClientModule, HttpParams } from '@angular/common/http';
+import { HttpClient, HttpParams } from '@angular/common/http';
 import { Component, Input, OnInit } from '@angular/core';
 import { GlobalDataService } from '../global-data/global-data.component';
 import { AuthService } from '../services/auth.service';
@@ -14,7 +14,7 @@ interface Station{
   }
 @Component({
     selector: 'app-top-bar',
-    imports: [CommonModule, HttpClientModule],
+    imports: [CommonModule],
     standalone:true,
     templateUrl: './top-bar.component.html',
     styleUrl: './top-bar.component.css'
@@ -108,6 +108,11 @@ export class TopBarComponent implements OnInit{
         this.screen = `${scren.width},${scren.height}`;
         this.getStation();
         this.currentUser = this.authService.getCurrentUser();
+        this.authService.currentUser$.subscribe((user) => {
+            if (user) {
+                this.currentUser = user;
+            }
+        });
         this.updateTime();
         this.timerId = setInterval(() => {
             this.updateTime();

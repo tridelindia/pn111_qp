@@ -18,7 +18,7 @@ import { BatteryComponent } from "./battery/battery.component";
 import { Gauge1Component } from "../widgets/gauge1/gauge1.component";
 import { Direction3Component } from "../widgets/direction3/direction3.component";
 import { MapService } from '../settings/station/map.service';
-import { HttpClient, HttpClientModule, HttpParams } from '@angular/common/http';
+import { HttpClient, HttpParams } from '@angular/common/http';
 import { BuoyData, GlobalDataService } from '../global-data/global-data.component';
 import { SensorModel } from '../models/station.model';
 import { LayoutComponent } from '../layout/layout.component';
@@ -101,7 +101,7 @@ interface MicroFluSensorUnit {
 @Component({
   selector: 'app-dashboard',
   standalone: true,
-  imports: [RadarHomeComponent, HomeV1ChartComponent, HttpClientModule, WindGaugeComponent, BuoyComponent, Gauge2Component, Direction1Component, CommonModule, RotaryDialComponent, DataScoreComponent, Gauge3Component, Direction2Component, BatteryComponent, Gauge1Component, Direction3Component],
+  imports: [RadarHomeComponent, HomeV1ChartComponent, WindGaugeComponent, BuoyComponent, Gauge2Component, Direction1Component, CommonModule, RotaryDialComponent, DataScoreComponent, Gauge3Component, Direction2Component, BatteryComponent, Gauge1Component, Direction3Component],
   templateUrl: './dashboard.component.html',
   styleUrl: './dashboard.component.css'
 })

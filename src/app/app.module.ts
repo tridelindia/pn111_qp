@@ -3,7 +3,7 @@ import { AppComponent } from './app.component';
 import { BrowserModule } from '@angular/platform-browser';
 import { ToastrModule } from 'ngx-toastr';
 import { BrowserAnimationsModule, NoopAnimationsModule } from '@angular/platform-browser/animations';
-import { HttpClient, HttpClientModule } from '@angular/common/http';
+import { HttpClient, provideHttpClient, withInterceptors } from '@angular/common/http';
 import { AuthService } from './services/auth.service';
 import { RadialGaugeComponent } from './widgets/radial-guage/radial-guage.component';
 import { AgChartsModule, AgGauge } from 'ag-charts-angular';
@@ -20,7 +20,6 @@ import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
     NoopAnimationsModule,
     FontAwesomeModule,
     ToastrModule.forRoot({}),
-    HttpClientModule,
     // AgChartsModule,
     NgxEchartsModule.forRoot({echarts: () => import('echarts')})
 
@@ -28,6 +27,7 @@ import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
   ],
   providers: [
     AuthService,
+    provideHttpClient(),
     { provide: NGX_ECHARTS_CONFIG, useValue: { echarts: () => import('echarts') } }
   ],
   bootstrap: [],

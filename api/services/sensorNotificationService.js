@@ -2,6 +2,7 @@
 const { pool } = require('../db');
 const { ConfidentialClientApplication } = require('@azure/msal-node');
 const { buildAlertEmail } = require('../templates/alertEmailTemplates');
+const { logAppEvent } = require('./appLogger');
 
 // ============================================================
 // 1. MICROSOFT GRAPH CONFIGURATION
@@ -72,10 +73,24 @@ async function sendAlertEmail(to, subject, html) {
 
   if (!response.ok) {
     const error = await response.text();
+    logAppEvent({
+      level: 'ERROR',
+      category: 'NOTIFICATIONS',
+      action: 'ALERT_EMAIL_FAILED',
+      message: `Alert email failed for ${to}: ${subject}`,
+      details: { to, subject, status: response.status },
+    });
     throw new Error(`Graph sendMail failed (${response.status}): ${error}`);
   }
 
   console.log(`Email successfully sent to ${to}`);
+  logAppEvent({
+    level: 'INFO',
+    category: 'NOTIFICATIONS',
+    action: 'ALERT_EMAIL_SENT',
+    message: `Alert email sent to ${to}: ${subject}`,
+    details: { to, subject },
+  });
 }
 
 // ============================================================

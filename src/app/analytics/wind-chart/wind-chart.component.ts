@@ -1,4 +1,3 @@
-import { HttpClient, HttpClientModule } from '@angular/common/http';
 import { Component, ElementRef, ViewChild } from '@angular/core';
 import { PlotlyModule } from 'angular-plotly.js';
 import * as echarts from 'echarts';

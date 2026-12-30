@@ -10,7 +10,7 @@ import { User } from './models/user.model';
 import { UserService } from './service/users/user.service';
 import { DesignationsService } from './service/designations/designations.service';
 import { NgSelectModule } from '@ng-select/ng-select';
-import { HttpClient, HttpClientModule } from '@angular/common/http';
+import { HttpClient } from '@angular/common/http';
 import { Settings } from '@amcharts/amcharts5/.internal/core/util/Entity';
 import { debounceTime, distinctUntilChanged, Subject } from 'rxjs';
 import { MultiSelectModule } from 'primeng/multiselect';
@@ -26,8 +26,7 @@ import { MultiSelectModule } from 'primeng/multiselect';
     UserlogComponent,
     NgSelectModule,
     MultiSelectModule,
-    FormsModule,
-    HttpClientModule],
+    FormsModule],
   templateUrl: './users.component.html',
   styleUrl: './users.component.css',
   animations: [

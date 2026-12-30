@@ -7,6 +7,12 @@
                     <p-dropdown [options]="filteredparams" optionLabel="param_name" optionValue="param_name"
                         [(ngModel)]="selectedMultiStationParam" (onChange)="changetiMultiStationView('init')"
                         placeholder="Select Parameter">
+                        <ng-template pTemplate="item" let-item>
+                            <span>{{ item.param_name }}{{ item.unit ? ' (' + item.unit + ')' : '' }}</span>
+                        </ng-template>
+                        <ng-template pTemplate="selectedItem" let-item>
+                            <span>{{ item.param_name }}{{ item.unit ? ' (' + item.unit + ')' : '' }}</span>
+                        </ng-template>
                     </p-dropdown>
                 </div>
                 <div class="select_div"
@@ -38,6 +44,12 @@
                                 <p-dropdown class="pselect2" [options]="filteredparams" [(ngModel)]="selectedparam"
                                     placeholder="Select Parameter" optionLabel="param_name" optionValue="param_name"
                                     (onChange)="changesingle()" [disabled]="false">
+                                    <ng-template pTemplate="item" let-item>
+                                        <span>{{ item.param_name }}{{ item.unit ? ' (' + item.unit + ')' : '' }}</span>
+                                    </ng-template>
+                                    <ng-template pTemplate="selectedItem" let-item>
+                                        <span>{{ item.param_name }}{{ item.unit ? ' (' + item.unit + ')' : '' }}</span>
+                                    </ng-template>
                                 </p-dropdown>
                             </div>
                             <div class="select_div"
@@ -59,9 +71,16 @@
                         <div class="dropDowns2">
                             <div class="select_div">
                                 <p>Select Y1 Parameter</p>
-                                <p-dropdown class="pselect2" [options]="filteredparams"
-                                    [(ngModel)]="selectedMultix1Display" placeholder="Select Parameter"
+                                <p-dropdown class="pselect2" [options]="filteredMultix1Params"
+                                    [(ngModel)]="selectedMultix1Display" (ngModelChange)="updateAxisDropdownOptions()"
+                                    placeholder="Select Parameter"
                                     optionLabel="param_name" optionValue="param_name" (onChange)="changetiMulOne()">
+                                    <ng-template pTemplate="item" let-item>
+                                        <span>{{ item.param_name }}{{ item.unit ? ' (' + item.unit + ')' : '' }}</span>
+                                    </ng-template>
+                                    <ng-template pTemplate="selectedItem" let-item>
+                                        <span>{{ item.param_name }}{{ item.unit ? ' (' + item.unit + ')' : '' }}</span>
+                                    </ng-template>
                                 </p-dropdown>
                             </div>
                             <div class="select_div"
@@ -75,10 +94,17 @@
 
                             <div class="select_div">
                                 <p>Select Y2 Parameter</p>
-                                <p-dropdown class="pselect2" [options]="getFilteredParamsForMultix2()"
-                                    [(ngModel)]="selectedMultix2Display" optionLabel="param_name"
+                                <p-dropdown class="pselect2" [options]="filteredMultix2Params"
+                                    [(ngModel)]="selectedMultix2Display" (ngModelChange)="updateAxisDropdownOptions()"
+                                    optionLabel="param_name"
                                     optionValue="param_name" placeholder="Select Parameter"
                                     (onChange)="changetiMulOne()">
+                                    <ng-template pTemplate="item" let-item>
+                                        <span>{{ item.param_name }}{{ item.unit ? ' (' + item.unit + ')' : '' }}</span>
+                                    </ng-template>
+                                    <ng-template pTemplate="selectedItem" let-item>
+                                        <span>{{ item.param_name }}{{ item.unit ? ' (' + item.unit + ')' : '' }}</span>
+                                    </ng-template>
                                 </p-dropdown>
                             </div>
                             <div class="select_div"
@@ -99,10 +125,17 @@
                             <!-- X Axis -->
                             <div class="select_div">
                                 <p>Select X Axis</p>
-                                <p-dropdown class="pselect2" [options]="filteredXParams"
-                                    [(ngModel)]="selectedScactterXDisplay" optionLabel="param_name"
+                                <p-dropdown class="pselect2" [options]="filteredScatterXParams"
+                                    [(ngModel)]="selectedScactterXDisplay" (ngModelChange)="updateAxisDropdownOptions()"
+                                    optionLabel="param_name"
                                     optionValue="param_name" placeholder="Select X Parameter"
                                     (onChange)="onScatterChange()">
+                                    <ng-template pTemplate="item" let-item>
+                                        <span>{{ item.param_name }}{{ item.unit ? ' (' + item.unit + ')' : '' }}</span>
+                                    </ng-template>
+                                    <ng-template pTemplate="selectedItem" let-item>
+                                        <span>{{ item.param_name }}{{ item.unit ? ' (' + item.unit + ')' : '' }}</span>
+                                    </ng-template>
                                 </p-dropdown>
                             </div>
 
@@ -119,10 +152,17 @@
                             <!-- Y Axis -->
                             <div class="select_div">
                                 <p>Select Y Axis</p>
-                                <p-dropdown class="pselect2" [options]="getFilteredScatterYParams()"
-                                    [(ngModel)]="selectedScatterYDisplay" optionLabel="param_name"
+                                <p-dropdown class="pselect2" [options]="filteredScatterYParams"
+                                    [(ngModel)]="selectedScatterYDisplay" (ngModelChange)="updateAxisDropdownOptions()"
+                                    optionLabel="param_name"
                                     optionValue="param_name" placeholder="Select Y-Axis Param"
                                     (onChange)="onScatterChange()">
+                                    <ng-template pTemplate="item" let-item>
+                                        <span>{{ item.param_name }}{{ item.unit ? ' (' + item.unit + ')' : '' }}</span>
+                                    </ng-template>
+                                    <ng-template pTemplate="selectedItem" let-item>
+                                        <span>{{ item.param_name }}{{ item.unit ? ' (' + item.unit + ')' : '' }}</span>
+                                    </ng-template>
                                 </p-dropdown>
                             </div>
 
@@ -144,8 +184,7 @@
 
                     <div class="fout_split" *ngIf="isPolar">
                         <h3 class="ramp">Polar Plot</h3>
-                        <div class="four" [ngStyle]="{ 'width': polarNumber === 2 ? '50%' : '100%' }"
-                            *ngIf="!isPolarLoading && !isLoadingCurrentPolar">
+                        <div class="four" *ngIf="!isPolarLoading && !isLoadingCurrentPolar">
                             <div class="dropDowns2">
 
                                 <div class="select_div" *ngIf="isCurrentPolar">
@@ -160,7 +199,7 @@
                             <app-rose-plot id="polar1" [polarAxis]="PolarAxis2"
                                 *ngIf="!isPolarLoading && !isLoadingCurrentPolar"></app-rose-plot>
                         </div>
-                        <div class="four" [ngStyle]="{ 'width': polarNumber === 2 ? '50%' : '' }">
+                        <div class="four">
                             <app-rose-plot id="polar2" [polarAxis]="PolarAxis" *ngIf="!isPolarLoading"></app-rose-plot>
                         </div>
                     </div>
@@ -310,7 +349,8 @@
                     </div>
                 </div>
                 <p-datepicker [(ngModel)]="selectedDate" [showIcon]="true" [selectionMode]="selectionMode"
-                    [view]="calendarView" (onClose)="onDatePicked()" dateFormat="dd-mm-yy">
+                    [view]="calendarView" (onSelect)="onDateSelect($event)" (onClose)="onDatePicked()"
+                    [dateFormat]="dateFormat">
                 </p-datepicker>
 
             </div>

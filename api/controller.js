@@ -1,9 +1,33 @@
 const bcrypt = require("bcrypt");
+const crypto = require("crypto");
 const { pool } = require("./db");
 const moment = require("moment/moment");
 const { sendEmail } = require("./services/msMailService");
-const { last } = require("rxjs");
+const {
+  parseCookies,
+  setRefreshCookie,
+  clearRefreshCookie,
+  issueSessionTokens,
+  rotateRefreshToken,
+  revokeRefreshFamilyByToken,
+  revokeAllUserSessions,
+  loadUserWithPermissions,
+  hashToken,
+  timingSafeEqualHex,
+} = require("./services/tokenService");
+const { logAppEvent } = require("./services/appLogger");
+const {
+  sanitizeSqlIdentifier,
+  checkLoginLockout,
+  recordFailedLogin,
+  clearFailedLogins,
+} = require("./middleware/security");
 require("dotenv").config();
+
+const BCRYPT_ROUNDS = 12;
+const PASSWORD_POLICY_REGEX = /^(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z0-9]).{8,64}$/;
+const SAFE_USER_COLUMNS =
+  "id, name, username, email, role, designation, avatar, created, is_admin";
 
 const getStationConfig = async (req, res) => {
   console.log("Received request to getStationConfig");
@@ -62,36 +86,26 @@ const getAllSensorData = async (req, res) => {
 };
 
 const getAllSensorDatabyStation = async (req, res) => {
-  const { stationId } = req.params; // e.g., QP001, QP002, etc.
-
-  // const match = stationId.match(/QP0*(\d+)/);
-  // if (!match) {
-  //   return res.status(400).json({ error: 'Invalid station ID format' });
-  // }
-
-  // const number = match[1].padStart(2, '0'); // Ensure two-digit format
-  const tableName = `tb_buoy_${stationId}_measurements`;
-
-  console.log(`Fetching data from ${tableName}`);
-
   try {
+    const stationId = sanitizeSqlIdentifier(req.params.stationId, "stationId");
+    const tableName = `tb_buoy_${stationId}_measurements`;
+
     const result = await pool.query(
       `SELECT * FROM ${tableName} ORDER BY id ASC`,
     );
     res.json(result.rows.reverse());
   } catch (error) {
     console.error("Error fetching sensor data:", error.message);
-    res.status(500).json({ error: error.message });
+    res.status(error.status || 500).json({ error: error.message });
   }
 };
 
 const getSensorDataByDate = async (req, res) => {
-  console.log("Received request to getSensorDataByDate", req.query);
   const { fromDate, toDate, station_id } = req.query;
-  // const id = station_id.tolo
   try {
+    const safeStationId = sanitizeSqlIdentifier(station_id, "station_id");
     const result = await pool.query(
-      `SELECT * FROM tb_buoy_${station_id}_measurements
+      `SELECT * FROM tb_buoy_${safeStationId}_measurements
          WHERE timestamp BETWEEN $1 AND $2 ORDER BY id ASC`,
       [fromDate, toDate],
     );
@@ -99,7 +113,7 @@ const getSensorDataByDate = async (req, res) => {
     res.json(result.rows.reverse());
   } catch (error) {
     console.error("Error fetching getSensorDataByDate data:", error.message);
-    res.status(500).json({ error: error.message });
+    res.status(error.status || 500).json({ error: error.message });
   }
 };
 
@@ -111,9 +125,9 @@ const getSensorDataByStationAndDate = async (req, res) => {
     return res.status(400).json({ error: "Missing required parameters" });
   }
 
-  const tableName = `tb_buoy_${stationId}_measurements`;
-
   try {
+    const safeStationId = sanitizeSqlIdentifier(stationId, "stationId");
+    const tableName = `tb_buoy_${safeStationId}_measurements`;
     const result = await pool.query(
       `SELECT * FROM ${tableName} WHERE timestamp BETWEEN $1 AND $2 ORDER BY id ASC`,
       [fromDate, toDate],
@@ -130,7 +144,7 @@ const getSensorDataByStationAndDate = async (req, res) => {
     }
   } catch (error) {
     console.error("Error fetching combined data:", error.message);
-    res.status(500).json({ error: error.message });
+    res.status(error.status || 500).json({ error: error.message });
   }
 };
 
@@ -141,11 +155,12 @@ const getSensorDataByMultipleStationsAndDate = async (req, res) => {
     return res.status(400).json({ error: "Missing required parameters" });
   }
 
-  const stationIdArray = stationIds.split(",");
+  const stationIdArray = stationIds.split(",").map((s) => s.trim()).filter(Boolean);
   let allResults = [];
 
   try {
-    for (const stationId of stationIdArray) {
+    for (const rawStationId of stationIdArray) {
+      const stationId = sanitizeSqlIdentifier(rawStationId, "stationId");
       const tableName = `tb_buoy_${stationId}_measurements`;
 
       try {
@@ -175,7 +190,7 @@ const getSensorDataByMultipleStationsAndDate = async (req, res) => {
     res.json(allResults.reverse());
   } catch (error) {
     console.error("Error fetching data from multiple stations:", error.message);
-    res.status(500).json({ error: error.message });
+    res.status(error.status || 500).json({ error: error.message });
   }
 };
 
@@ -218,6 +233,15 @@ const UpdateHomeConfig = async (req, res) => {
     );
 
     res.status(200).json({ message: "Update successful" });
+    logAppEvent({
+      level: "INFO",
+      category: "SENSOR_CONFIG",
+      action: "HOME_CONFIG_UPDATED",
+      message: `Home display parameters updated for station ${station_id}`,
+      req,
+      status: 200,
+      details: { station_id, param1, param2, param3, param4, param5 },
+    });
   } catch (err) {
     console.error("Update error:", err);
     res.status(500).json({ error: "Update failed" });
@@ -433,17 +457,28 @@ const addStation = async (req, res) => {
       ],
     );
     // Create sensor parameter tables
+    const safeBuoyId = sanitizeSqlIdentifier(buoy_id, "buoy_id");
     for (const [sensor, schema] of Object.entries(tableSchemas)) {
+      const safeSensor = sanitizeSqlIdentifier(sensor, "sensor");
       const tableName =
         sensor === "main_measurements"
-          ? `tb_buoy_${buoy_id}_measurements`
-          : `tb_${sensor}_params_${buoy_id}`;
+          ? `tb_buoy_${safeBuoyId}_measurements`
+          : `tb_${safeSensor}_params_${safeBuoyId}`;
       const createQuery = `CREATE TABLE IF NOT EXISTS ${tableName} (${schema})`;
       await client.query(createQuery);
     }
 
     await client.query("COMMIT");
     console.log("All tables created and station saved.");
+    logAppEvent({
+      level: "INFO",
+      category: "STATION_CONFIG",
+      action: "STATION_CREATED",
+      message: `Station created: ${buoy_name} (${buoy_id})`,
+      req,
+      status: 200,
+      details: { buoy_id, buoy_name, buoy_sensors, geo_format },
+    });
     res.json(result.rows);
   } catch (error) {
     await client.query("ROLLBACK");
@@ -519,6 +554,15 @@ const editStation = async (req, res) => {
 
     const result = await pool.query(updateQuery, updateValues);
     console.log("Station updated:", result.rows[0]);
+    logAppEvent({
+      level: "INFO",
+      category: "STATION_CONFIG",
+      action: "STATION_UPDATED",
+      message: `Station updated: ${buoy_name} (${buoy_id})`,
+      req,
+      status: 200,
+      details: { buoy_id, buoy_name, buoy_status, buoy_sensors },
+    });
     res.json(result.rows);
   } catch (error) {
     console.error("Error editing Station:", error.message);
@@ -571,6 +615,16 @@ const insertSensorConfigs = async (req, res) => {
       const result = await pool.query(insertQuery, values);
       insertedRows.push(result.rows[0]);
     }
+
+    logAppEvent({
+      level: "INFO",
+      category: "SENSOR_CONFIG",
+      action: "SENSOR_CONFIG_CREATED",
+      message: `Inserted ${insertedRows.length} sensor configuration(s)`,
+      req,
+      status: 200,
+      details: { count: insertedRows.length },
+    });
 
     res.status(200).json({
       message: "Sensor configurations inserted successfully.",
@@ -684,6 +738,16 @@ const updateSensorConfig = async (req, res) => {
       }
     }
 
+    logAppEvent({
+      level: "INFO",
+      category: "SENSOR_CONFIG",
+      action: "SENSOR_CONFIG_UPDATED",
+      message: `Sensor config updated for ${param_name} (${name})`,
+      req,
+      status: 200,
+      details: { id: result.rows[0]?.id, name, param_name, unit, warning, danger, notification },
+    });
+
     res.json({
       message: "Sensor configuration updated successfully",
       data: result.rows[0],
@@ -721,6 +785,15 @@ const addRole = async (req, res) => {
          RETURNING *`,
       [name, description || "", permissions],
     );
+    logAppEvent({
+      level: "INFO",
+      category: "USER_MANAGEMENT",
+      action: "ROLE_CREATED",
+      message: `Role created: ${name}`,
+      req,
+      status: 201,
+      details: { roleName: name, description },
+    });
     res
       .status(201)
       .json({ message: "Role added successfully", role: result.rows[0] });
@@ -750,6 +823,15 @@ const updateRole = async (req, res) => {
     const values = [name, description, permissions, oldName];
 
     await pool.query(query, values);
+    logAppEvent({
+      level: "INFO",
+      category: "USER_MANAGEMENT",
+      action: "ROLE_UPDATED",
+      message: `Role updated: ${oldName} -> ${name}`,
+      req,
+      status: 200,
+      details: { oldName, newName: name },
+    });
     res.status(200).json({ message: "Role updated successfully" });
   } catch (err) {
     console.error("Error updating role:", err);
@@ -770,6 +852,15 @@ const deleteRole = async (req, res) => {
       return res.status(404).json({ message: "Role not found" });
     }
 
+    logAppEvent({
+      level: "INFO",
+      category: "USER_MANAGEMENT",
+      action: "ROLE_DELETED",
+      message: `Role deleted: ${name}`,
+      req,
+      status: 200,
+      details: { roleName: name },
+    });
     res.json({ message: "Role deleted successfully", role: result.rows[0] });
   } catch (err) {
     console.error(err.message);
@@ -778,8 +869,15 @@ const deleteRole = async (req, res) => {
 };
 
 const fetchUser = async (req, res) => {
-  const result = await pool.query("SELECT * FROM tb_users ORDER BY id ASC");
-  res.json(result.rows);
+  try {
+    const result = await pool.query(
+      `SELECT ${SAFE_USER_COLUMNS} FROM tb_users ORDER BY id ASC`,
+    );
+    res.json(result.rows);
+  } catch (err) {
+    console.error("Error fetching users:", err.message);
+    res.status(500).json({ message: "Failed to fetch users" });
+  }
 };
 
 const checkUsername = async (req, res) => {
@@ -789,7 +887,7 @@ const checkUsername = async (req, res) => {
       "SELECT COUNT(*) AS count FROM tb_users WHERE username = $1",
       [username],
     );
-    res.json({ exists: result.rows[0].count > 0 });
+    res.json({ exists: Number(result.rows[0].count) > 0 });
   } catch (error) {
     console.error("Error in checkUsername:", error);
     res.status(500).json({ message: "Error checking username." });
@@ -803,7 +901,7 @@ const checkEmail = async (req, res) => {
       "SELECT COUNT(*) AS count FROM tb_users WHERE email = $1",
       [email],
     );
-    res.json({ exists: result.rows[0].count > 0 });
+    res.json({ exists: Number(result.rows[0].count) > 0 });
   } catch (error) {
     console.error("Error in checkEmail:", error);
     res.status(500).json({ message: "Error checking email." });
@@ -814,19 +912,41 @@ const addUser = async (req, res) => {
     const { name, username, email, password, role, designation, avatar } =
       req.body;
 
-    // 🔐 Hash the password before storing it
-    const hashedPassword = await bcrypt.hash(password, 10);
+    if (!name || !username || !email || !password) {
+      return res
+        .status(400)
+        .json({ message: "Name, username, email, and password are required" });
+    }
+
+    if (!PASSWORD_POLICY_REGEX.test(password)) {
+      return res.status(400).json({
+        message:
+          "Password must be at least 8 characters and include an uppercase letter, number, and special character.",
+      });
+    }
+
+    const hashedPassword = await bcrypt.hash(password, BCRYPT_ROUNDS);
 
     const result = await pool.query(
       `INSERT INTO tb_users (name, username, email, password, role, designation, avatar)
-         VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING *`,
+         VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING ${SAFE_USER_COLUMNS}`,
       [name, username, email, hashedPassword, role, designation, avatar],
     );
+
+    logAppEvent({
+      level: "INFO",
+      category: "USER_MANAGEMENT",
+      action: "USER_CREATED",
+      message: `User created: ${username}`,
+      req,
+      status: 201,
+      details: { targetUserId: result.rows[0]?.id, username, role, designation },
+    });
 
     res.status(201).json(result.rows[0]);
   } catch (err) {
     console.error(err.message);
-    res.status(500).send("Server Error");
+    res.status(500).json({ message: "Server Error" });
   }
 };
 
@@ -844,58 +964,131 @@ const updateUser = async (req, res) => {
     const existingUser = existingUserResult.rows[0];
 
     if (!existingUser) {
-      return res.status(404).send("User not found");
+      return res.status(404).json({ message: "User not found" });
+    }
+
+    if (existingUser.is_admin && !req.user?.is_admin) {
+      return res
+        .status(403)
+        .json({ message: "Only an administrator can modify an admin user" });
     }
 
     // Step 2: Only update password if it's provided
     let hashedPassword = existingUser.password;
+    let passwordChanged = false;
     if (password) {
-      hashedPassword = await bcrypt.hash(password, 10);
+      if (!PASSWORD_POLICY_REGEX.test(password)) {
+        return res.status(400).json({
+          message:
+            "Password must be at least 8 characters and include an uppercase letter, number, and special character.",
+        });
+      }
+      hashedPassword = await bcrypt.hash(password, BCRYPT_ROUNDS);
+      passwordChanged = true;
     }
 
     // Step 3: Fallback to current DB values for restricted fields if not provided
+    const updatedName = name ?? existingUser.name;
+    const updatedUsername = username ?? existingUser.username;
     const updatedEmail = email ?? existingUser.email;
     const updatedRole = role ?? existingUser.role;
     const updatedDesignation = designation ?? existingUser.designation;
+    const updatedAvatar = avatar ?? existingUser.avatar;
 
-    // Step 4: Perform the update
+    // Step 4: Perform the update (never return password hash)
     const result = await pool.query(
       `UPDATE tb_users
          SET name = $1, username = $2, email = $3, password = $4, role = $5, designation = $6, avatar = $7
-         WHERE id = $8 RETURNING *`,
+         WHERE id = $8 RETURNING ${SAFE_USER_COLUMNS}`,
       [
-        name,
-        username,
+        updatedName,
+        updatedUsername,
         updatedEmail,
         hashedPassword,
         updatedRole,
         updatedDesignation,
-        avatar,
+        updatedAvatar,
         id,
       ],
     );
 
+    if (passwordChanged || updatedRole !== existingUser.role) {
+      await revokeAllUserSessions(id);
+    }
+
+    logAppEvent({
+      level: "INFO",
+      category: "USER_MANAGEMENT",
+      action: "USER_UPDATED",
+      message: `User updated: ${updatedUsername} (id:${id})`,
+      req,
+      status: 200,
+      details: {
+        targetUserId: Number(id),
+        username: updatedUsername,
+        roleChanged: updatedRole !== existingUser.role,
+        passwordChanged,
+      },
+    });
+
     res.json(result.rows[0]);
   } catch (err) {
     console.error(err.message);
-    res.status(500).send("Server Error");
+    res.status(500).json({ message: "Server Error" });
   }
 };
 
 const deleteUser = async (req, res) => {
-  const { id } = req.params;
-  await pool.query("DELETE FROM tb_users WHERE id = $1", [id]);
-  res.status(204).send();
+  try {
+    const { id } = req.params;
+    if (Number(id) === Number(req.user?.id)) {
+      return res
+        .status(400)
+        .json({ message: "Cannot delete your own active account" });
+    }
+    const existing = await pool.query(
+      "SELECT username, is_admin FROM tb_users WHERE id = $1",
+      [id],
+    );
+    if (existing.rows[0]?.is_admin) {
+      return res.status(403).json({ message: "Admin user cannot be deleted" });
+    }
+    await pool.query("DELETE FROM tb_users WHERE id = $1", [id]);
+    logAppEvent({
+      level: "INFO",
+      category: "USER_MANAGEMENT",
+      action: "USER_DELETED",
+      message: `User deleted: ${existing.rows[0]?.username || id}`,
+      req,
+      status: 204,
+      details: { targetUserId: Number(id), username: existing.rows[0]?.username },
+    });
+    res.status(204).send();
+  } catch (err) {
+    console.error("Error deleting user:", err.message);
+    res.status(500).json({ message: "Server Error" });
+  }
 };
 
 const resetPassword = async (req, res) => {
   const { username, email, newPassword } = req.body;
-  console.log("Received reset request for:", username);
+
+  if (!username || !email || !newPassword) {
+    return res
+      .status(400)
+      .json({ error: "Username, email, and newPassword are required" });
+  }
+
+  if (!PASSWORD_POLICY_REGEX.test(newPassword)) {
+    return res.status(400).json({
+      error:
+        "Password must be at least 8 characters and include an uppercase letter, number, and special character.",
+    });
+  }
 
   try {
-    // Step 1: Check if user exists with matching email
     const userResult = await pool.query(
-      "SELECT * FROM tb_users WHERE username = $1 AND email = $2",
+      "SELECT id FROM tb_users WHERE username = $1 AND email = $2",
       [username, email],
     );
 
@@ -905,20 +1098,268 @@ const resetPassword = async (req, res) => {
         .json({ error: "User not found with provided username and email" });
     }
 
-    // Step 2: Hash new password
-    const hashedPassword = await bcrypt.hash(newPassword, 10);
+    const hashedPassword = await bcrypt.hash(newPassword, BCRYPT_ROUNDS);
+    await pool.query("UPDATE tb_users SET password = $1 WHERE id = $2", [
+      hashedPassword,
+      userResult.rows[0].id,
+    ]);
+    await revokeAllUserSessions(userResult.rows[0].id);
+    logAppEvent({
+      level: "SECURITY",
+      category: "USER_MANAGEMENT",
+      action: "USER_PASSWORD_RESET_BY_ADMIN",
+      message: `Password reset for user ${username}`,
+      req,
+      status: 200,
+      details: { targetUserId: userResult.rows[0].id, username },
+    });
 
-    // Step 3: Update password
-    await pool.query(
-      "UPDATE tb_users SET password = $1 WHERE username = $2 AND email = $3",
-      [hashedPassword, username, email],
-    );
-
-    console.log(`Password updated for user ${username}`);
     return res.status(200).json({ message: "Password updated successfully" });
   } catch (err) {
     console.error("Error resetting password:", err.message);
     return res.status(500).json({ error: "Internal server error" });
+  }
+};
+
+const requestPasswordOtp = async (req, res) => {
+  const { username, email } = req.body || {};
+  if (!username || !email) {
+    return res
+      .status(400)
+      .json({ message: "Please provide both username and email" });
+  }
+
+  const genericResponse = {
+    message:
+      "If a matching account exists, a verification code has been sent to the registered email.",
+  };
+
+  try {
+    const userResult = await pool.query(
+      "SELECT id, name, email FROM tb_users WHERE username = $1 AND LOWER(email) = LOWER($2)",
+      [String(username).trim(), String(email).trim()],
+    );
+
+    if (userResult.rows.length === 0) {
+      logAppEvent({
+      level: "SECURITY",
+      category: "AUTH",
+      action: "FORGOT_PASSWORD_OTP_SENT",
+      message: `Password reset OTP sent for user ${username}`,
+      req,
+      user: { id: user.id, username },
+      status: 200,
+    });
+
+    return res.status(200).json(genericResponse);
+    }
+
+    const user = userResult.rows[0];
+    const otp = String(crypto.randomInt(100000, 1000000));
+    const expiresAt = new Date(Date.now() + 10 * 60 * 1000);
+
+    await pool.query(
+      "DELETE FROM public.tb_password_resets WHERE user_id = $1 AND used_at IS NULL",
+      [user.id],
+    );
+
+    await pool.query(
+      `INSERT INTO public.tb_password_resets (user_id, otp_hash, expires_at)
+       VALUES ($1, $2, $3)`,
+      [user.id, hashToken(otp), expiresAt],
+    );
+
+    try {
+      await sendEmail(
+        user.email,
+        "TEMS Password Reset Verification Code",
+        `<p>Hello ${user.name || username},</p>
+         <p>Your password reset verification code is: <strong>${otp}</strong></p>
+         <p>This code expires in 10 minutes. If you did not request this, please ignore this email.</p>`,
+      );
+    } catch (mailErr) {
+      console.error("[PasswordReset] Failed to send OTP email:", mailErr.message);
+      return res.status(503).json({
+        message:
+          "Unable to send verification email right now. Please contact an administrator.",
+      });
+    }
+
+    logAppEvent({
+      level: "SECURITY",
+      category: "AUTH",
+      action: "FORGOT_PASSWORD_OTP_SENT",
+      message: `Password reset OTP sent for user ${username}`,
+      req,
+      user: { id: user.id, username },
+      status: 200,
+    });
+
+    return res.status(200).json(genericResponse);
+  } catch (err) {
+    console.error("Error in requestPasswordOtp:", err.message);
+    return res.status(500).json({ message: "Internal server error" });
+  }
+};
+
+const verifyPasswordOtp = async (req, res) => {
+  const { username, email, otp } = req.body || {};
+  if (!username || !email || !otp) {
+    return res
+      .status(400)
+      .json({ message: "Username, email, and OTP are required" });
+  }
+
+  try {
+    const userRes = await pool.query(
+      "SELECT id FROM tb_users WHERE username = $1 AND LOWER(email) = LOWER($2)",
+      [String(username).trim(), String(email).trim()],
+    );
+    if (userRes.rows.length === 0) {
+      return res.status(400).json({ message: "Invalid or expired OTP" });
+    }
+
+    const userId = userRes.rows[0].id;
+    const resetRes = await pool.query(
+      `SELECT * FROM public.tb_password_resets
+       WHERE user_id = $1 AND used_at IS NULL
+       ORDER BY created_at DESC LIMIT 1`,
+      [userId],
+    );
+
+    if (resetRes.rows.length === 0) {
+      return res.status(400).json({ message: "Invalid or expired OTP" });
+    }
+
+    const record = resetRes.rows[0];
+    if (new Date(record.expires_at).getTime() <= Date.now()) {
+      return res.status(400).json({ message: "OTP has expired" });
+    }
+
+    if (record.attempts >= 5) {
+      return res
+        .status(429)
+        .json({ message: "Too many invalid OTP attempts. Request a new code." });
+    }
+
+    const isMatch = timingSafeEqualHex(
+      hashToken(String(otp).trim()),
+      record.otp_hash,
+    );
+    if (!isMatch) {
+      await pool.query(
+        "UPDATE public.tb_password_resets SET attempts = attempts + 1 WHERE id = $1",
+        [record.id],
+      );
+      logAppEvent({
+        level: "SECURITY",
+        category: "AUTH",
+        action: "FORGOT_PASSWORD_OTP_FAILED",
+        message: `Invalid OTP attempt for user ${username}`,
+        req,
+        user: { id: userId, username },
+        status: 400,
+      });
+      return res.status(400).json({ message: "Invalid OTP" });
+    }
+
+    const resetToken = crypto.randomBytes(32).toString("hex");
+    const resetExpiry = new Date(Date.now() + 5 * 60 * 1000);
+    await pool.query(
+      `UPDATE public.tb_password_resets
+       SET reset_token_hash = $2, expires_at = $3
+       WHERE id = $1`,
+      [record.id, hashToken(resetToken), resetExpiry],
+    );
+
+    logAppEvent({
+      level: "SECURITY",
+      category: "AUTH",
+      action: "FORGOT_PASSWORD_OTP_VERIFIED",
+      message: `Password reset OTP verified for user ${username}`,
+      req,
+      user: { id: userId, username },
+      status: 200,
+    });
+
+    return res.status(200).json({ resetToken });
+  } catch (err) {
+    console.error("Error in verifyPasswordOtp:", err.message);
+    return res.status(500).json({ message: "Internal server error" });
+  }
+};
+
+const resetPasswordWithOtp = async (req, res) => {
+  const { username, email, resetToken, newPassword } = req.body || {};
+  if (!username || !email || !resetToken || !newPassword) {
+    return res.status(400).json({
+      message: "Username, email, resetToken, and newPassword are required",
+    });
+  }
+
+  if (!PASSWORD_POLICY_REGEX.test(newPassword)) {
+    return res.status(400).json({
+      message:
+        "Password must be at least 8 characters and include an uppercase letter, number, and special character.",
+    });
+  }
+
+  try {
+    const userRes = await pool.query(
+      "SELECT id FROM tb_users WHERE username = $1 AND LOWER(email) = LOWER($2)",
+      [String(username).trim(), String(email).trim()],
+    );
+    if (userRes.rows.length === 0) {
+      return res.status(400).json({ message: "Invalid or expired reset token" });
+    }
+
+    const userId = userRes.rows[0].id;
+    const resetRes = await pool.query(
+      `SELECT * FROM public.tb_password_resets
+       WHERE user_id = $1 AND used_at IS NULL AND reset_token_hash IS NOT NULL
+       ORDER BY created_at DESC LIMIT 1`,
+      [userId],
+    );
+
+    if (resetRes.rows.length === 0) {
+      return res.status(400).json({ message: "Invalid or expired reset token" });
+    }
+
+    const record = resetRes.rows[0];
+    if (
+      new Date(record.expires_at).getTime() <= Date.now() ||
+      !timingSafeEqualHex(
+        hashToken(String(resetToken).trim()),
+        record.reset_token_hash,
+      )
+    ) {
+      return res.status(400).json({ message: "Invalid or expired reset token" });
+    }
+
+    const hashedPassword = await bcrypt.hash(newPassword, BCRYPT_ROUNDS);
+    await pool.query("UPDATE tb_users SET password = $1 WHERE id = $2", [
+      hashedPassword,
+      userId,
+    ]);
+    await pool.query(
+      "UPDATE public.tb_password_resets SET used_at = NOW() WHERE id = $1",
+      [record.id],
+    );
+    await revokeAllUserSessions(userId);
+    logAppEvent({
+      level: "SECURITY",
+      category: "AUTH",
+      action: "PASSWORD_RESET_OTP_SUCCESS",
+      message: `Password reset completed via OTP for user ${username}`,
+      req,
+      user: { id: userId, username },
+      status: 200,
+    });
+
+    return res.status(200).json({ message: "Password updated successfully" });
+  } catch (err) {
+    console.error("Error in resetPasswordWithOtp:", err.message);
+    return res.status(500).json({ message: "Internal server error" });
   }
 };
 
@@ -938,6 +1379,15 @@ const addDesignation = async (req, res) => {
       "INSERT INTO tb_designations (title, description) VALUES ($1, $2)",
       [title, description],
     );
+    logAppEvent({
+      level: "INFO",
+      category: "USER_MANAGEMENT",
+      action: "DESIGNATION_CREATED",
+      message: `Designation created: ${title}`,
+      req,
+      status: 201,
+      details: { title, description },
+    });
     res.status(201).json({ message: "Designation added" }); // ✅ Return valid JSON
   } catch (error) {
     console.error("Error adding designation:", error);
@@ -948,6 +1398,15 @@ const deleteDesignation = async (req, res) => {
   const { id } = req.params;
   try {
     await pool.query("DELETE FROM tb_designations WHERE id = $1", [id]);
+    logAppEvent({
+      level: "INFO",
+      category: "USER_MANAGEMENT",
+      action: "DESIGNATION_DELETED",
+      message: `Designation deleted (id:${id})`,
+      req,
+      status: 200,
+      details: { designationId: id },
+    });
     res.json({ message: "Designation deleted" }); // ✅ Proper JSON response
   } catch (error) {
     console.error("Error deleting designation:", error);
@@ -956,27 +1415,78 @@ const deleteDesignation = async (req, res) => {
 };
 
 const loginUser = async (req, res) => {
-  const { username, password } = req.body;
+  const { username, password } = req.body || {};
 
-  if (!username || !password) {
+  if (typeof username !== "string" || typeof password !== "string" || !username.trim() || !password) {
     return res
       .status(400)
       .json({ message: "Please provide both username and password" });
   }
 
+  const trimmedUsername = username.trim();
+  const lockStatus = checkLoginLockout(req, trimmedUsername);
+  if (lockStatus.locked) {
+    res.setHeader("Retry-After", String(lockStatus.retryAfterSeconds));
+    logAppEvent({
+      level: "SECURITY",
+      category: "AUTH",
+      action: "LOGIN_LOCKED",
+      message: `Login blocked due to repeated failed attempts for ${trimmedUsername}`,
+      req,
+      user: { username: trimmedUsername },
+      status: 429,
+      details: { retryAfterSeconds: lockStatus.retryAfterSeconds },
+    });
+    return res.status(429).json({
+      code: "ACCOUNT_TEMPORARILY_LOCKED",
+      message: "Too many failed login attempts. Please try again later.",
+      retryAfterSeconds: lockStatus.retryAfterSeconds,
+    });
+  }
+
   try {
     const userQuery = `SELECT * FROM tb_users WHERE username = $1`;
-    const userResult = await pool.query(userQuery, [username]);
+    const userResult = await pool.query(userQuery, [trimmedUsername]);
     const user = userResult.rows[0];
 
-    if (!user) return res.status(404).json({ message: "User not found" });
+    if (!user) {
+      recordFailedLogin(req, trimmedUsername);
+      logAppEvent({
+        level: "SECURITY",
+        category: "AUTH",
+        action: "LOGIN_FAILED",
+        message: `Failed login attempt for unknown username: ${trimmedUsername}`,
+        req,
+        user: { username: trimmedUsername },
+        status: 401,
+      });
+      return res.status(401).json({ message: "Invalid credentials" });
+    }
 
     const isMatch = await bcrypt.compare(password, user.password);
-    if (!isMatch) return res.status(401).json({ message: "Invalid password" });
+    if (!isMatch) {
+      recordFailedLogin(req, trimmedUsername);
+      logAppEvent({
+        level: "SECURITY",
+        category: "AUTH",
+        action: "LOGIN_FAILED",
+        message: `Invalid password for user: ${trimmedUsername}`,
+        req,
+        user: { id: user.id, username: user.username, role: user.role },
+        status: 401,
+      });
+      return res.status(401).json({ message: "Invalid credentials" });
+    }
+
+    clearFailedLogins(req, trimmedUsername);
 
     const roleQuery = `SELECT permissions FROM tb_roles WHERE name = $1`;
     const roleResult = await pool.query(roleQuery, [user.role]);
-    const permissions = roleResult.rows[0]?.permissions || [];
+    const permissions =
+      roleResult.rows[0]?.permissions &&
+      typeof roleResult.rows[0].permissions === "object"
+        ? roleResult.rows[0].permissions
+        : {};
 
     const userWithoutPassword = {
       id: user.id,
@@ -986,14 +1496,114 @@ const loginUser = async (req, res) => {
       role: user.role,
       designation: user.designation,
       avatar: user.avatar,
+      is_admin: Boolean(user.is_admin),
       permissions,
     };
 
-    res.json(userWithoutPassword);
+    const tokens = await issueSessionTokens(userWithoutPassword, req);
+    setRefreshCookie(res, req, tokens.refreshToken, tokens.refreshMaxAgeMs);
+
+    logAppEvent({
+      level: "INFO",
+      category: "AUTH",
+      action: "LOGIN_SUCCESS",
+      message: `User ${userWithoutPassword.username} logged in`,
+      req,
+      user: userWithoutPassword,
+      status: 200,
+      details: {
+        sessionExpiresAt: new Date(tokens.sessionExpiresAt).toISOString(),
+      },
+    });
+
+    res.json({
+      user: userWithoutPassword,
+      accessToken: tokens.accessToken,
+      expiresIn: tokens.expiresIn,
+      accessTokenExpiresAt: tokens.accessTokenExpiresAt,
+      sessionExpiresAt: tokens.sessionExpiresAt,
+    });
   } catch (err) {
-    console.error("Database error:", err);
+    console.error("Database error during login:", err);
     res.status(500).json({ message: "Internal server error" });
   }
+};
+
+const refreshSession = async (req, res) => {
+  try {
+    const cookies = parseCookies(req);
+    const rawRefreshToken = cookies.qp_refresh_token;
+    const rotated = await rotateRefreshToken(rawRefreshToken, req);
+
+    setRefreshCookie(res, req, rotated.refreshToken, rotated.refreshMaxAgeMs);
+
+    logAppEvent({
+      level: "INFO",
+      category: "AUTH",
+      action: "TOKEN_REFRESH_SUCCESS",
+      message: `Access token refreshed for ${rotated.user.username}`,
+      req,
+      user: rotated.user,
+      status: 200,
+    });
+
+    return res.json({
+      user: rotated.user,
+      accessToken: rotated.accessToken,
+      expiresIn: rotated.expiresIn,
+      accessTokenExpiresAt: rotated.accessTokenExpiresAt,
+      sessionExpiresAt: rotated.sessionExpiresAt,
+    });
+  } catch (err) {
+    clearRefreshCookie(res, req);
+    const status = err.status || 401;
+    logAppEvent({
+      level: "SECURITY",
+      category: "AUTH",
+      action: "TOKEN_REFRESH_FAILED",
+      message: err.message || "Refresh token rejected",
+      req,
+      status,
+      details: { code: err.code || "REFRESH_FAILED" },
+    });
+    return res.status(status).json({
+      code: err.code || "REFRESH_FAILED",
+      message: err.message || "Session expired. Please log in again.",
+    });
+  }
+};
+
+const logoutUser = async (req, res) => {
+  let loggedOutUser = null;
+  try {
+    const cookies = parseCookies(req);
+    const rawRefreshToken = cookies.qp_refresh_token;
+    if (rawRefreshToken) {
+      const revoked = await revokeRefreshFamilyByToken(rawRefreshToken);
+      if (revoked?.userId) {
+        loggedOutUser = await loadUserWithPermissions(revoked.userId).catch(() => null);
+      }
+    }
+  } catch (err) {
+    console.error("Error during logout:", err.message);
+  }
+  clearRefreshCookie(res, req);
+  logAppEvent({
+    level: "INFO",
+    category: "AUTH",
+    action: "LOGOUT",
+    message: loggedOutUser
+      ? `User ${loggedOutUser.username} logged out`
+      : "User session logged out",
+    req,
+    user: loggedOutUser,
+    status: 200,
+  });
+  return res.status(200).json({ message: "Logged out successfully" });
+};
+
+const getCurrentUser = async (req, res) => {
+  return res.json({ user: req.user });
 };
 
 const getSensorDataForHealth = async (req, res) => {
@@ -1018,10 +1628,11 @@ const getSensorDataForHealth = async (req, res) => {
     const start = new Date(startDate);
     const end = new Date(endDate);
 
+    const safeStationId = sanitizeSqlIdentifier(station_id, "station_id").toLowerCase();
     let query;
     let params;
     query = `
-          SELECT * FROM tb_buoy_${station_id.toLowerCase()}_measurements 
+          SELECT * FROM tb_buoy_${safeStationId}_measurements 
           WHERE datetime >= $1 AND datetime <= $2 
           ORDER BY datetime`;
     params = [startDate, endDate];
@@ -1480,8 +2091,9 @@ const getLastSensorData = async (req, res) => {
   console.log("Received request for lastest sensor data");
 
   try {
+    const safeStationId = sanitizeSqlIdentifier(station_id, "station_id").toLowerCase();
     const query = `
-          SELECT * FROM tb_buoy_${station_id.toLowerCase()}_measurements 
+          SELECT * FROM tb_buoy_${safeStationId}_measurements 
           ORDER BY datetime DESC
           LIMIT 1`;
 
@@ -1672,6 +2284,22 @@ const addNotification = async (req, res) => {
 
     const { rows } = await pool.query(query, values);
 
+    logAppEvent({
+      level: "INFO",
+      category: "NOTIFICATIONS",
+      action: "NOTIFICATION_CREATED",
+      message: `Notification rule created for ${user_name} (${station_id.join(", ")})`,
+      req,
+      status: 201,
+      details: {
+        notificationId: rows[0]?.id,
+        station_id,
+        user_name,
+        user_email,
+        enabled,
+      },
+    });
+
     // 5. Send response
     res.status(201).json({
       success: true,
@@ -1712,6 +2340,16 @@ const updateNotificationStatus = async (req, res) => {
         error: "Notification not found",
       });
     }
+
+    logAppEvent({
+      level: "INFO",
+      category: "NOTIFICATIONS",
+      action: "NOTIFICATION_STATUS_UPDATED",
+      message: `Notification #${id} enabled=${enabled}`,
+      req,
+      status: 200,
+      details: { notificationId: id, enabled },
+    });
 
     res.status(200).json({
       success: true,
@@ -1815,6 +2453,16 @@ const updateNotification = async (req, res) => {
       });
     }
 
+    logAppEvent({
+      level: "INFO",
+      category: "NOTIFICATIONS",
+      action: "NOTIFICATION_UPDATED",
+      message: `Notification #${id} updated for ${user_name}`,
+      req,
+      status: 200,
+      details: { notificationId: id, station_id, user_name, user_email },
+    });
+
     // 6. Send success response
     res.status(200).json({
       success: true,
@@ -1842,6 +2490,16 @@ const deleteNotification = async (req, res) => {
           DELETE FROM tb_event_notifications WHERE id = $1
       `;
     await pool.query(query, [id]);
+
+    logAppEvent({
+      level: "INFO",
+      category: "NOTIFICATIONS",
+      action: "NOTIFICATION_DELETED",
+      message: `Notification #${id} deleted`,
+      req,
+      status: 200,
+      details: { notificationId: id },
+    });
 
     res.status(200).json({
       success: true,
@@ -1906,8 +2564,9 @@ const checkAndTriggerNotifications = async (req, res) => {
       });
     }
 
+    const safeStationId = sanitizeSqlIdentifier(station_id, "station_id").toLowerCase();
     const measurements = await pool.query(
-      `SELECT * FROM tb_buoy_${station_id.toLowerCase()}_measurements
+      `SELECT * FROM tb_buoy_${safeStationId}_measurements
      WHERE station_id = $1
      ORDER BY datetime DESC
      LIMIT 1`,
@@ -2156,6 +2815,15 @@ const updateBins = async (req, res) => {
     }
 
     await client.query("COMMIT");
+    logAppEvent({
+      level: "INFO",
+      category: "SENSOR_CONFIG",
+      action: "BINS_UPDATED",
+      message: `Updated ${bins.length} ADCP bin configuration(s)`,
+      req,
+      status: 200,
+      details: { bins },
+    });
     res.status(200).json({ message: "Bins updated successfully" });
   } catch (err) {
     await client.query("ROLLBACK");
@@ -2207,6 +2875,12 @@ module.exports = {
   addDesignation,
   deleteDesignation,
   loginUser,
+  refreshSession,
+  logoutUser,
+  getCurrentUser,
+  requestPasswordOtp,
+  verifyPasswordOtp,
+  resetPasswordWithOtp,
   checkEmail,
   checkUsername,
   getSensorDataForHealth,
