@@ -451,7 +451,6 @@ export class AnalyticsComponent implements OnInit {
       this.isSingleView = false;
       this.selectedMultiStationParam = this.filteredparams[0].param_name
       this.selectedStation = [this.stations[0].stationId]
-      this.changetiMultiStationView('')
     }
     setTimeout(() => {
       console.log("sss", this.stations, this.singleStation, this.selectedStation);
@@ -756,7 +755,6 @@ export class AnalyticsComponent implements OnInit {
     if (selectedStationn && selectedStationn.length > 0) {
       this.selectedStation = [selectedStationn[0].stationId];
     }
-    this.fetchData();
   }
 
   fetchSensorData() {

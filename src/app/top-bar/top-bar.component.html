@@ -7,18 +7,20 @@
         <h5><span class="status-indicator" [ngClass]="isStale ? 'indicator-red' : 'indicator-green'"></span>Last Updated
             Time : {{ lastReceivedTimestamp || 'N/A' }}</h5>
     </div>
-    <div class="selec_station" (click)="touggleDrop()" *ngIf="page === 1 || page === 7">
-        <img class="station_image" src="../../assets/buoyimg/buoy.png" alt="">
-        <p>{{selectedStation}}</p>
-        <i class="fa-solid fa-caret-down" *ngIf="!dropdownOpen" (click)="touggleDrop()"></i>
-        <i class="fa-solid fa-caret-up" *ngIf="dropdownOpen" (click)="touggleDrop()"></i>
-    </div>
-    <div class="stations" *ngIf="dropdownOpen">
-        <div class="list_of_station" *ngFor="let station of listStations"
-            [ngClass]="selectedStation === station.station_name ? 'list_of_station_active':'list_of_station'"
-            (click)="onSelect(station.station_name)">
-            <img src="../../assets/buoyimg/buoy.png" alt="">
-            <p>{{station.station_name}}</p>
+    <div class="station_dropdown_wrapper" *ngIf="page === 1 || page === 7">
+        <div class="selec_station" (click)="touggleDrop()">
+            <img class="station_image" src="../../assets/buoyimg/buoy.png" alt="">
+            <p>{{selectedStation}}</p>
+            <i class="fa-solid fa-caret-down" *ngIf="!dropdownOpen"></i>
+            <i class="fa-solid fa-caret-up" *ngIf="dropdownOpen"></i>
+        </div>
+        <div class="stations" *ngIf="dropdownOpen">
+            <div class="list_of_station" *ngFor="let station of listStations"
+                [ngClass]="selectedStation === station.station_name ? 'list_of_station_active':'list_of_station'"
+                (click)="onSelect(station.station_name)">
+                <img src="../../assets/buoyimg/buoy.png" alt="">
+                <p>{{station.station_name}}</p>
+            </div>
         </div>
     </div>
     <p style="margin-right: 20px;">{{isUtc ? 'UTC Time':'Local Time'}} : {{date}}</p>

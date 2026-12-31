@@ -1,27 +1,28 @@
-const cors = require('cors');
+const cors = require("cors");
 const {
   verifyAccessToken,
   loadUserWithPermissions,
-} = require('../services/tokenService');
-const { logAppEvent } = require('../services/appLogger');
+} = require("../services/tokenService");
+const { logAppEvent } = require("../services/appLogger");
 
 const DEFAULT_ALLOWED_ORIGINS = [
-  'http://localhost',
-  'http://localhost:80',
-  'http://localhost:4200',
-  'http://localhost:3000',
-  'http://localhost:4141',
-  'http://localhost:8080',
-  'http://127.0.0.1',
-  'http://127.0.0.1:4200',
-  'http://127.0.0.1:8080',
-  'https://lusailtems.com',
-  'https://staging.lusailtems.com',
+  "http://localhost",
+  "http://localhost:80",
+  "http://localhost:4200",
+  "http://localhost:3000",
+  "http://localhost:4141",
+  "http://localhost:8080",
+  "http://127.0.0.1",
+  "http://127.0.0.1:4200",
+  "http://127.0.0.1:8080",
+  "https://lusailtems.com",
+  "https://staging.lusailtems.com",
+  "http://192.168.0.16:4200",
 ];
 
 function getAllowedOrigins() {
-  const configured = (process.env.CORS_ORIGINS || '')
-    .split(',')
+  const configured = (process.env.CORS_ORIGINS || "")
+    .split(",")
     .map((s) => s.trim())
     .filter(Boolean);
   return new Set(configured.length > 0 ? configured : DEFAULT_ALLOWED_ORIGINS);
@@ -38,62 +39,61 @@ function createCorsMiddleware() {
       return callback(null, false);
     },
     credentials: true,
-    methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
-    allowedHeaders: [
-      'Content-Type',
-      'Authorization',
-      'X-Requested-With',
-    ],
+    methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+    allowedHeaders: ["Content-Type", "Authorization", "X-Requested-With"],
     maxAge: 600,
   });
 }
 
 function securityHeaders(req, res, next) {
-  res.setHeader('X-Content-Type-Options', 'nosniff');
-  res.setHeader('X-Frame-Options', 'DENY');
-  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
-  res.setHeader('X-XSS-Protection', '0');
-  res.setHeader('Cross-Origin-Opener-Policy', 'same-origin');
+  res.setHeader("X-Content-Type-Options", "nosniff");
+  res.setHeader("X-Frame-Options", "DENY");
+  res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
+  res.setHeader("X-XSS-Protection", "0");
+  res.setHeader("Cross-Origin-Opener-Policy", "same-origin");
   res.setHeader(
-    'Permissions-Policy',
-    'camera=(), microphone=(), geolocation=()'
+    "Permissions-Policy",
+    "camera=(), microphone=(), geolocation=()",
   );
 
-  const forwardedProto = (req.headers['x-forwarded-proto'] || '')
+  const forwardedProto = (req.headers["x-forwarded-proto"] || "")
     .toString()
-    .split(',')[0]
+    .split(",")[0]
     .trim()
     .toLowerCase();
-  if (req.secure || forwardedProto === 'https') {
+  if (req.secure || forwardedProto === "https") {
     res.setHeader(
-      'Strict-Transport-Security',
-      'max-age=31536000; includeSubDomains'
+      "Strict-Transport-Security",
+      "max-age=31536000; includeSubDomains",
     );
   }
   next();
 }
 
 function getClientIp(req) {
-  const forwardedFor = req?.headers?.['x-forwarded-for'];
-  if (typeof forwardedFor === 'string' && forwardedFor.trim()) {
-    return forwardedFor.split(',')[0].trim();
+  const forwardedFor = req?.headers?.["x-forwarded-for"];
+  if (typeof forwardedFor === "string" && forwardedFor.trim()) {
+    return forwardedFor.split(",")[0].trim();
   }
-  return req?.ip || req?.socket?.remoteAddress || 'unknown';
+  return req?.ip || req?.socket?.remoteAddress || "unknown";
 }
 
 function createRateLimiter({ windowMs, max, keyFn, message }) {
   const hits = new Map();
 
   // Periodic cleanup of expired buckets
-  const cleanupTimer = setInterval(() => {
-    const now = Date.now();
-    for (const [key, entry] of hits.entries()) {
-      if (entry.resetAt <= now) {
-        hits.delete(key);
+  const cleanupTimer = setInterval(
+    () => {
+      const now = Date.now();
+      for (const [key, entry] of hits.entries()) {
+        if (entry.resetAt <= now) {
+          hits.delete(key);
+        }
       }
-    }
-  }, Math.min(windowMs, 5 * 60 * 1000));
-  if (typeof cleanupTimer.unref === 'function') {
+    },
+    Math.min(windowMs, 5 * 60 * 1000),
+  );
+  if (typeof cleanupTimer.unref === "function") {
     cleanupTimer.unref();
   }
 
@@ -110,31 +110,28 @@ function createRateLimiter({ windowMs, max, keyFn, message }) {
     entry.count += 1;
 
     const remaining = Math.max(0, max - entry.count);
-    res.setHeader('X-RateLimit-Limit', String(max));
-    res.setHeader('X-RateLimit-Remaining', String(remaining));
-    res.setHeader(
-      'X-RateLimit-Reset',
-      String(Math.ceil(entry.resetAt / 1000))
-    );
+    res.setHeader("X-RateLimit-Limit", String(max));
+    res.setHeader("X-RateLimit-Remaining", String(remaining));
+    res.setHeader("X-RateLimit-Reset", String(Math.ceil(entry.resetAt / 1000)));
 
     if (entry.count > max) {
       const retryAfterSec = Math.max(
         1,
-        Math.ceil((entry.resetAt - now) / 1000)
+        Math.ceil((entry.resetAt - now) / 1000),
       );
-      res.setHeader('Retry-After', String(retryAfterSec));
+      res.setHeader("Retry-After", String(retryAfterSec));
       logAppEvent({
-        level: 'SECURITY',
-        category: 'AUTH',
-        action: 'RATE_LIMITED',
-        message: message || 'Rate limit exceeded',
+        level: "SECURITY",
+        category: "AUTH",
+        action: "RATE_LIMITED",
+        message: message || "Rate limit exceeded",
         req,
         status: 429,
         details: { retryAfterSeconds: retryAfterSec },
       });
       return res.status(429).json({
-        code: 'RATE_LIMITED',
-        message: message || 'Too many requests. Please try again later.',
+        code: "RATE_LIMITED",
+        message: message || "Too many requests. Please try again later.",
         retryAfterSeconds: retryAfterSec,
       });
     }
@@ -148,20 +145,25 @@ const failedLoginStore = new Map();
 const LOGIN_LOCK_WINDOW_MS = 15 * 60 * 1000;
 const MAX_FAILED_LOGINS = 8;
 
-const loginCleanupTimer = setInterval(() => {
-  const now = Date.now();
-  for (const [key, entry] of failedLoginStore.entries()) {
-    if (entry.resetAt <= now) {
-      failedLoginStore.delete(key);
+const loginCleanupTimer = setInterval(
+  () => {
+    const now = Date.now();
+    for (const [key, entry] of failedLoginStore.entries()) {
+      if (entry.resetAt <= now) {
+        failedLoginStore.delete(key);
+      }
     }
-  }
-}, 5 * 60 * 1000);
-if (typeof loginCleanupTimer.unref === 'function') {
+  },
+  5 * 60 * 1000,
+);
+if (typeof loginCleanupTimer.unref === "function") {
   loginCleanupTimer.unref();
 }
 
 function getLoginAttemptKey(req, username) {
-  return `${getClientIp(req)}::${String(username || '').trim().toLowerCase()}`;
+  return `${getClientIp(req)}::${String(username || "")
+    .trim()
+    .toLowerCase()}`;
 }
 
 function checkLoginLockout(req, username) {
@@ -177,7 +179,7 @@ function checkLoginLockout(req, username) {
       locked: true,
       retryAfterSeconds: Math.max(
         1,
-        Math.ceil((entry.resetAt - Date.now()) / 1000)
+        Math.ceil((entry.resetAt - Date.now()) / 1000),
       ),
     };
   }
@@ -202,27 +204,27 @@ function clearFailedLogins(req, username) {
 const loginRateLimiter = createRateLimiter({
   windowMs: 15 * 60 * 1000,
   max: 30,
-  message: 'Too many login attempts from this IP. Please try again later.',
+  message: "Too many login attempts from this IP. Please try again later.",
 });
 
 const authRateLimiter = createRateLimiter({
   windowMs: 15 * 60 * 1000,
   max: 60,
-  message: 'Too many authentication requests. Please try again later.',
+  message: "Too many authentication requests. Please try again later.",
 });
 
 const apiRateLimiter = createRateLimiter({
   windowMs: 60 * 1000,
   max: 600,
-  message: 'API rate limit exceeded. Please slow down.',
+  message: "API rate limit exceeded. Please slow down.",
 });
 
 function requireCsrfHeader(req, res, next) {
-  const requestedWith = (req.get('X-Requested-With') || '').trim();
-  const origin = req.get('Origin');
+  const requestedWith = (req.get("X-Requested-With") || "").trim();
+  const origin = req.get("Origin");
   const allowedOrigins = getAllowedOrigins();
 
-  if (requestedWith === 'XMLHttpRequest') {
+  if (requestedWith === "XMLHttpRequest") {
     return next();
   }
   if (origin && allowedOrigins.has(origin)) {
@@ -230,42 +232,42 @@ function requireCsrfHeader(req, res, next) {
   }
 
   logAppEvent({
-    level: 'SECURITY',
-    category: 'AUTH',
-    action: 'CSRF_CHECK_FAILED',
-    message: 'Missing required CSRF protection header',
+    level: "SECURITY",
+    category: "AUTH",
+    action: "CSRF_CHECK_FAILED",
+    message: "Missing required CSRF protection header",
     req,
     status: 403,
   });
 
   return res.status(403).json({
-    code: 'CSRF_CHECK_FAILED',
-    message: 'Missing required CSRF protection header',
+    code: "CSRF_CHECK_FAILED",
+    message: "Missing required CSRF protection header",
   });
 }
 
 async function requireAuth(req, res, next) {
-  const authHeader = req.headers.authorization || '';
-  if (!authHeader.startsWith('Bearer ')) {
+  const authHeader = req.headers.authorization || "";
+  if (!authHeader.startsWith("Bearer ")) {
     logAppEvent({
-      level: 'SECURITY',
-      category: 'AUTH',
-      action: 'AUTH_REQUIRED',
-      message: 'Unauthenticated API access attempt',
+      level: "SECURITY",
+      category: "AUTH",
+      action: "AUTH_REQUIRED",
+      message: "Unauthenticated API access attempt",
       req,
       status: 401,
     });
     return res.status(401).json({
-      code: 'AUTH_REQUIRED',
-      message: 'Authentication required',
+      code: "AUTH_REQUIRED",
+      message: "Authentication required",
     });
   }
 
   const token = authHeader.slice(7).trim();
   if (!token) {
     return res.status(401).json({
-      code: 'AUTH_REQUIRED',
-      message: 'Authentication token is missing',
+      code: "AUTH_REQUIRED",
+      message: "Authentication token is missing",
     });
   }
 
@@ -274,40 +276,40 @@ async function requireAuth(req, res, next) {
     const user = await loadUserWithPermissions(decoded.sub);
     if (!user) {
       logAppEvent({
-        level: 'SECURITY',
-        category: 'AUTH',
-        action: 'USER_NOT_FOUND',
-        message: 'Token referenced deleted user account',
+        level: "SECURITY",
+        category: "AUTH",
+        action: "USER_NOT_FOUND",
+        message: "Token referenced deleted user account",
         req,
         status: 401,
         details: { sub: decoded.sub },
       });
       return res.status(401).json({
-        code: 'USER_NOT_FOUND',
-        message: 'User account no longer exists',
+        code: "USER_NOT_FOUND",
+        message: "User account no longer exists",
       });
     }
     req.user = user;
     req.auth = decoded;
     next();
   } catch (err) {
-    if (err.name === 'TokenExpiredError') {
+    if (err.name === "TokenExpiredError") {
       return res.status(401).json({
-        code: 'TOKEN_EXPIRED',
-        message: 'Access token expired',
+        code: "TOKEN_EXPIRED",
+        message: "Access token expired",
       });
     }
     logAppEvent({
-      level: 'SECURITY',
-      category: 'AUTH',
-      action: 'INVALID_TOKEN',
-      message: 'Invalid access token presented',
+      level: "SECURITY",
+      category: "AUTH",
+      action: "INVALID_TOKEN",
+      message: "Invalid access token presented",
       req,
       status: 401,
     });
     return res.status(401).json({
-      code: 'INVALID_TOKEN',
-      message: 'Invalid access token',
+      code: "INVALID_TOKEN",
+      message: "Invalid access token",
     });
   }
 }
@@ -316,12 +318,12 @@ function requirePermission(page, action) {
   return (req, res, next) => {
     if (!req.user) {
       return res.status(401).json({
-        code: 'AUTH_REQUIRED',
-        message: 'Authentication required',
+        code: "AUTH_REQUIRED",
+        message: "Authentication required",
       });
     }
 
-    if (req.user.is_admin || req.user.role === 'Admin') {
+    if (req.user.is_admin || req.user.role === "Admin") {
       return next();
     }
 
@@ -331,23 +333,23 @@ function requirePermission(page, action) {
     }
 
     logAppEvent({
-      level: 'SECURITY',
-      category: 'AUTH',
-      action: 'FORBIDDEN',
+      level: "SECURITY",
+      category: "AUTH",
+      action: "FORBIDDEN",
       message: `Access denied for ${page}:${action}`,
       req,
       status: 403,
     });
 
     return res.status(403).json({
-      code: 'FORBIDDEN',
+      code: "FORBIDDEN",
       message: `Insufficient permissions (${page}: ${action})`,
     });
   };
 }
 
-function sanitizeSqlIdentifier(value, fieldName = 'identifier') {
-  if (typeof value !== 'string') {
+function sanitizeSqlIdentifier(value, fieldName = "identifier") {
+  if (typeof value !== "string") {
     const err = new Error(`Invalid ${fieldName}`);
     err.status = 400;
     throw err;
