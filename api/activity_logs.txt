@@ -288,3 +288,4 @@
 {"timestamp":"2026-12-29T07:59:31.257Z","userName":"Admin","activity":"Station has been updated","userId":1,"statusCode":"S002","filePath":"station.component.ts/updateStation"}
 {"timestamp":"2026-12-29T08:00:05.999Z","userName":"Admin","activity":"Station has been updated","userId":1,"statusCode":"S002","filePath":"station.component.ts/updateStation"}
 {"timestamp":"2026-12-29T10:47:32.395Z","userName":"Admin","activity":"Notification data has been updated","userId":1,"statusCode":"N002","filePath":"notification.component.ts/updateNotification"}
+{"timestamp":"2026-12-30T12:06:21.596Z","userName":"Admin","activity":"Station has been updated","userId":1,"statusCode":"S002","filePath":"station.component.ts/updateStation"}

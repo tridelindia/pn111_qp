@@ -279,8 +279,8 @@ export class DashboardComponent implements OnInit, OnDestroy {
     this.initCameraSocket();
     this.map.destroyMap();
 
-    this.current_speed_widget = localStorage.getItem('selectedCurrentspeed') ?? '';
-    this.current_direction_widget = localStorage.getItem('selectedCurrentdir') ?? '';
+    this.current_speed_widget = localStorage.getItem('selectedCurrentspeed') || 'speed1';
+    this.current_direction_widget = localStorage.getItem('selectedCurrentdir') || 'direction1';
     this.fetchSensorCofig();
     this.fetchSensors();
 

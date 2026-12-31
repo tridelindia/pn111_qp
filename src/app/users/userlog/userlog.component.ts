@@ -51,7 +51,7 @@ export class UserlogComponent {
   searchTerm = '';
   users: User[] = [];
   selectedUser: User | null = null;
-  dateRange: Date[] = [new Date(new Date().setDate(new Date().getDate())), new Date()];
+  dateRange: Date[] | null = [new Date(), new Date()];
  
   constructor(
     private logService: LoggingService,
@@ -139,8 +139,13 @@ padZero(value: number): string {
 }
  
  
+  resetDateRange(): void {
+    this.dateRange = null;
+    this.loadLogs();
+  }
+
   filterByDateRange(): void {
-    if (!this.dateRange || this.dateRange.length !== 2) {
+    if (!this.dateRange || this.dateRange.length !== 2 || !this.dateRange[0] || !this.dateRange[1]) {
       this.filteredLogs = [...this.logs];
       return;
     }

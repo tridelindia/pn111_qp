@@ -206,10 +206,17 @@
  
   .calendar-container ::ng-deep .p-calendar {
     width: 100% !important;
+    display: block !important;
   }
  
   .calendar-container ::ng-deep .p-datepicker {
     width: 100% !important;
+  }
+
+  .calendar-container ::ng-deep .p-datepicker-panel {
+    position: relative !important;
+    top: auto !important;
+    left: auto !important;
   }
  
   .main-content {
@@ -218,9 +225,10 @@
   }
  
   .update-btn-container{
-    margin-top: 115%;
+    margin-top: 0.5rem;
     display: flex;
     justify-content: center;
+    gap: 0.75rem;
   }
  
   .update-btn-container ::ng-deep .p-button{

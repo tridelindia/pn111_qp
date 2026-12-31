@@ -282,19 +282,11 @@ export class AnalyticsComponent implements OnInit {
 
     console.log("Stations with meteorology:", bools);
 
-    // If you want to check if **all** stations have meteorology:
-    const allHaveMeteorology = bools.every(val => val === true);
-    if (this.selectedSensor === 'meteriology') {
-      this.selectedSensor = 'oceanography';
+    const anyHasMeteorology = bools.some(val => val === true);
+    this.isMeteriology = anyHasMeteorology;
+    if (!anyHasMeteorology && this.selectedSensor === 'meteorology') {
+      this.onSelectSensor('oceanography');
     }
-    this.isMeteriology = allHaveMeteorology;
-    console.log("All stations have meteorology:", allHaveMeteorology);
-    if (!allHaveMeteorology) {
-      this.onSelectSensor('oceanography')
-    }
-    // Or check if any is missing:
-    const anyMissingMeteorology = bools.includes(false);
-    console.log("Any station missing meteorology:", anyMissingMeteorology);
   }
 
 

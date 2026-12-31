@@ -20,16 +20,9 @@ export class AppearanceComponent implements OnInit {
   constructor(private renderer: Renderer2){}
 
   ngOnInit(): void {
-    localStorage.setItem("selectedCurrentspeed", "speed1");
-    localStorage.setItem("selectedCurrentdir", "direction1");
-
     this.loadPreferences();
-
-  const theme = localStorage.getItem('selectedColor');
-// chartFont = theme!;
-//   this.theme = theme!;
-  this.onChangeTheme(theme!);
-} 
+    this.onChangeTheme(this.selectedColor);
+  }
 
  onChangeTheme(theme:string){
     this.renderer.setAttribute(document.documentElement, 'data-theme', theme);
@@ -45,11 +38,15 @@ export class AppearanceComponent implements OnInit {
     const savedCurrentspeed = localStorage.getItem('selectedCurrentspeed');
     if (savedCurrentspeed) {
       this.selectedCurrentspeed = savedCurrentspeed;
+    } else {
+      this.savePreference('selectedCurrentspeed', this.selectedCurrentspeed);
     }
 
     const savedCurrentdir = localStorage.getItem('selectedCurrentdir');
     if (savedCurrentdir) {
       this.selectedCurrentdir = savedCurrentdir;
+    } else {
+      this.savePreference('selectedCurrentdir', this.selectedCurrentdir);
     }
 
     const savedTide = localStorage.getItem('selectedtide');
