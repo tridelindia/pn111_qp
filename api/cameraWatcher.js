@@ -2,8 +2,7 @@ const fs = require('fs');
 const path = require('path');
 
 const IMAGE_ROOT = process.env.CAMERA_IMAGE_ROOT || '/mnt/buoys_data/camera';
-const POLL_INTERVAL_MS = parseInt(process.env.CAMERA_POLL_MS || '2000', 10);
-const EMIT_EVERY_N_IMAGES = parseInt(process.env.CAMERA_EMIT_EVERY || '10', 10);
+const POLL_INTERVAL_MS = parseInt(process.env.CAMERA_POLL_MS || String(60 * 60 * 1000), 10); // 1 hour
 
 // Map cameraId folders, STATION-cameraId folders, and direct station folders
 const STATIONS = {
@@ -29,7 +28,6 @@ const VALID_EXTENSIONS = new Set(['.jpg', '.jpeg', '.png']);
 
 const latestImages = new Map();
 const knownFiles = new Set();
-const stationImageCount = new Map();
 let isScanning = false;
 let missingRootLogged = false;
 
@@ -115,21 +113,9 @@ async function walkDirectory(dir, emitUpdate, onImageUpdate) {
           continue;
         }
 
-        if (!emitUpdate) {
-          latestImages.set(imageData.station, imageData);
-          continue;
-        }
-
-        const nextCount = (stationImageCount.get(imageData.station) || 0) + 1;
-        if (nextCount < EMIT_EVERY_N_IMAGES) {
-          stationImageCount.set(imageData.station, nextCount);
-          continue;
-        }
-
-        stationImageCount.set(imageData.station, 0);
         latestImages.set(imageData.station, imageData);
 
-        if (typeof onImageUpdate === 'function') {
+        if (emitUpdate && typeof onImageUpdate === 'function') {
           onImageUpdate(imageData);
         }
       } catch (err) {
